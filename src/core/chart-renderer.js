@@ -3,7 +3,52 @@
 
   const RULES = global.CYCLE_RULES || {};
   const CHART_PRESETS = RULES.chartPresets || {};
+  const DEFAULT_STYLE = CHART_PRESETS.DEFAULT_CHART_STYLE || {
+    y1: { lineStyle: 'solid', lineWidth: 2.0, marker: 'none', markerSize: 3.5 },
+    y2: { lineStyle: 'dashed', lineWidth: 1.6, marker: 'circle', markerSize: 3.5, colorMode: 'cell', customColor: '#BE123C' }
+  };
+  const DEFAULT_LEGEND = CHART_PRESETS.DEFAULT_LEGEND_CONFIG || {
+    visible: true,
+    position: 'top',
+    fontSize: 11.5,
+    showY2Prefix: true,
+    customLabels: {}
+  };
+  const DEFAULT_TYPOGRAPHY = CHART_PRESETS.DEFAULT_TYPOGRAPHY || {
+    axisTitleSize: 12.5,
+    axisTickSize: 11.5
+  };
   const { DataUtils, CycleAggregator } = global.CycleDashboard || {};
+
+  function normalizeDisplayConfig(raw) {
+    const src = raw || {};
+    const y1Src = src.style?.y1 || {};
+    const y2Src = src.style?.y2 || {};
+    const legSrc = src.legend || {};
+    const titlesSrc = src.axisTitles || {};
+    const typoSrc = src.typography || {};
+    return {
+      axisTitlePreset: src.axisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
+      axisTitles: {
+        x: typeof titlesSrc.x === 'string' ? titlesSrc.x : '',
+        y1: typeof titlesSrc.y1 === 'string' ? titlesSrc.y1 : '',
+        y2: typeof titlesSrc.y2 === 'string' ? titlesSrc.y2 : ''
+      },
+      style: {
+        y1: { ...DEFAULT_STYLE.y1, ...y1Src },
+        y2: { ...DEFAULT_STYLE.y2, ...y2Src }
+      },
+      legend: {
+        ...DEFAULT_LEGEND,
+        ...legSrc,
+        customLabels: { ...(legSrc.customLabels || {}) }
+      },
+      typography: {
+        ...DEFAULT_TYPOGRAPHY,
+        ...typoSrc
+      }
+    };
+  }
 
   class ChartRenderer {
     constructor(canvas, tooltipEl, onZoomChange) {
@@ -20,6 +65,7 @@
         zoomOverride: null,
         syncedXRange: null,
         eolConfig: { enabled: false, value: 80 },
+        displayConfig: normalizeDisplayConfig(null),
         lastLayout: null,
         lastRenderedSeries: []
       };
@@ -45,12 +91,15 @@
       window.removeEventListener('mouseup', this._boundMouseUp);
     }
 
-    setData(datasets, view, aspectRatio, syncedXRange = null, eolConfig = null) {
+    setData(datasets, view, aspectRatio, syncedXRange = null, eolConfig = null, displayConfig = null) {
       this.state.datasets = datasets;
       this.state.view = view;
       this.state.aspectRatio = aspectRatio || CHART_PRESETS.defaultAspectRatio || '4:3';
       this.state.syncedXRange = syncedXRange;
       this.state.eolConfig = eolConfig || { enabled: false, value: 80 };
+      if (displayConfig !== null) {
+        this.state.displayConfig = normalizeDisplayConfig(displayConfig);
+      }
       this.render();
     }
 
@@ -59,36 +108,190 @@
       this.render();
     }
 
-    getAxisLabels(view) {
-      const xLabel = view.xAxis === 'curCycle' ? 'Cycle (CurCycle)' : 'Cycle Number (TotalCycle)';
-      const basisKo = view.y1Basis === 'charge' ? 'Charge' : 'Discharge';
-      const unitKo = view.y1Unit === 'energy' ? 'Energy' : 'Capacity';
-      let y1Label = '';
-      if (view.y1Metric === 'retention_init') y1Label = `${basisKo} ${unitKo} Retention vs Initial (%)`;
-      else if (view.y1Metric === 'retention_spec') y1Label = `${basisKo} ${unitKo} Retention vs Spec. (%)`;
-      else if (view.y1Metric === 'energy') y1Label = `${basisKo} Energy (Wh)`;
-      else y1Label = `${basisKo} Capacity (Ah)`;
+    static resolvePresetAxisLabels(view, presetKey = null) {
+      const presets = CHART_PRESETS.AXIS_TITLE_PRESETS || {};
+      const key = (presetKey && presets[presetKey])
+        ? presetKey
+        : (CHART_PRESETS.defaultAxisTitlePreset || 'en_short');
+      const p = presets[key];
+      const basisEn = view.y1Basis === 'charge' ? 'Charge' : 'Discharge';
+      const basisKo = view.y1Basis === 'charge' ? '충전' : '방전';
+      const unitKey = view.y1Unit === 'energy' ? 'energy' : 'capacity';
 
-      const y2Map = CHART_PRESETS.y2AxisLabels || {
-        none: '',
-        dcir: 'DCIR (mΩ)',
-        dcir_growth: 'DCIR Growth (%)',
-        chg_end_temp: 'Charge End Temp. (℃)',
-        chg_max_temp: 'Charge Max Temp. (℃)',
-        dchg_end_temp: 'Discharge End Temp. (℃)',
-        dchg_max_temp: 'Discharge Max Temp. (℃)'
-      };
+      if (p) {
+        const xLabel = p.x?.[view.xAxis === 'curCycle' ? 'curCycle' : 'totalCycle'] || '';
+        let y1Key = view.y1Metric;
+        if (view.y1Metric === 'retention_init') y1Key = `retention_init_${unitKey}`;
+        else if (view.y1Metric === 'retention_spec') y1Key = `retention_spec_${unitKey}`;
+        const y1Tpl = p.y1?.[y1Key] || '';
+        const y1Label = y1Tpl
+          .replace(/\{basis\}/g, basisEn)
+          .replace(/\{basisKo\}/g, basisKo);
+        const y2Label = p.y2?.[view.y2Metric] || '';
+        return { xLabel, y1Label, y2Label };
+      }
+
+      const xLabel = view.xAxis === 'curCycle' ? 'Cycle (CurCycle)' : 'Cycle Number (TotalCycle)';
+      const unitEn = unitKey === 'energy' ? 'Energy' : 'Capacity';
+      let y1Label = '';
+      if (view.y1Metric === 'retention_init') y1Label = `${basisEn} ${unitEn} Retention vs Initial (%)`;
+      else if (view.y1Metric === 'retention_spec') y1Label = `${basisEn} ${unitEn} Retention vs Spec. (%)`;
+      else if (view.y1Metric === 'energy') y1Label = `${basisEn} Energy (Wh)`;
+      else y1Label = `${basisEn} Capacity (Ah)`;
+      const y2Map = CHART_PRESETS.y2AxisLabels || {};
       return { xLabel, y1Label, y2Label: y2Map[view.y2Metric] || '' };
     }
 
-    computePlotBox(totalW, totalH, aspectRatio, hasY2, legendRows) {
+    getAxisLabels(view, displayConfig = null) {
+      const cfg = displayConfig || this.state.displayConfig;
+      const presetLabels = ChartRenderer.resolvePresetAxisLabels(view, cfg?.axisTitlePreset);
+      const custom = cfg?.axisTitles || {};
+      return {
+        xLabel: (custom.x && custom.x.trim()) ? custom.x.trim() : presetLabels.xLabel,
+        y1Label: (custom.y1 && custom.y1.trim()) ? custom.y1.trim() : presetLabels.y1Label,
+        y2Label: (custom.y2 && custom.y2.trim()) ? custom.y2.trim() : presetLabels.y2Label
+      };
+    }
+
+    _getLineDash(lineStyle) {
+      if (lineStyle === 'none') return null;
+      if (lineStyle === 'dashed') return [6, 4];
+      if (lineStyle === 'dotted') return [2, 3];
+      return [];
+    }
+
+    _drawMarker(ctx, shape, x, y, size, fillColor, strokeColor = '#FFFFFF', strokeWidth = 1.2) {
+      if (!shape || shape === 'none') return;
+      const r = Math.max(1.5, Number(size) || 3.5);
+      ctx.beginPath();
+      if (shape === 'square') {
+        ctx.rect(x - r, y - r, r * 2, r * 2);
+      } else if (shape === 'diamond') {
+        const dr = r * 1.18;
+        ctx.moveTo(x, y - dr);
+        ctx.lineTo(x + dr, y);
+        ctx.lineTo(x, y + dr);
+        ctx.lineTo(x - dr, y);
+        ctx.closePath();
+      } else {
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+      if (strokeColor && strokeWidth > 0) {
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeWidth;
+        ctx.stroke();
+      }
+    }
+
+    _drawLegendSwatch(ctx, it, x, cy) {
+      ctx.save();
+      ctx.strokeStyle = it.color;
+      ctx.fillStyle = it.color;
+      if (it.kind === 'rpt') {
+        this._drawMarker(ctx, 'diamond', x + 8, cy, 4, '#FFFFFF', it.color, 1.8);
+        ctx.restore();
+        return;
+      }
+
+      const dash = this._getLineDash(it.lineStyle || (it.kind === 'y2' ? 'dashed' : 'solid'));
+      if (dash !== null) {
+        ctx.lineWidth = Math.min(2.6, Math.max(1.2, Number(it.lineWidth) || 2));
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(x, cy);
+        ctx.lineTo(x + 16, cy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (it.marker && it.marker !== 'none') {
+        const mSize = Math.min(4.2, Math.max(2.2, (Number(it.markerSize) || 3.5) * 0.85));
+        this._drawMarker(ctx, it.marker, x + 8, cy, mSize, it.color, '#FFFFFF', 0.9);
+      }
+      ctx.restore();
+    }
+
+    computeAutoXBounds(xMax, viewXMin, viewXMax) {
+      const autoMin = 0;
+      const safeMax = (Number.isFinite(xMax) && xMax > 0) ? xMax : 100;
+      const autoMax = Math.max(100, Math.ceil(safeMax / 100) * 100);
+      const min = (viewXMin !== null && viewXMin !== undefined) ? viewXMin : autoMin;
+      let max = (viewXMax !== null && viewXMax !== undefined) ? viewXMax : autoMax;
+      if (min >= max) max = min + 100;
+      const ticks = DataUtils.niceScale(min, max, 6).ticks.filter(t => t >= min - 1e-9 && t <= max + 1e-9);
+      return { min, max, ticks };
+    }
+
+    computeAutoY1Bounds(y1Max, view) {
+      const autoMin = 0;
+      const safeMax = (Number.isFinite(y1Max) && y1Max > 0) ? y1Max : 100;
+      const rawTop = safeMax * 1.10;
+      const isRetention = view?.y1Metric === 'retention_init' || view?.y1Metric === 'retention_spec';
+      const snap = isRetention
+        ? (rawTop > 150 ? 10 : 5)
+        : (rawTop < 25 ? 0.5 : (rawTop < 50 ? 1 : (rawTop < 150 ? 5 : 10)));
+      const autoMax = Number((Math.ceil(rawTop / snap - 1e-9) * snap).toFixed(6));
+
+      const min = (view?.y1Min !== null && view?.y1Min !== undefined) ? view.y1Min : autoMin;
+      let max = (view?.y1Max !== null && view?.y1Max !== undefined) ? view.y1Max : autoMax;
+      if (min >= max) max = min + snap;
+      const ticks = DataUtils.niceScale(min, max, 6).ticks.filter(t => t >= min - 1e-9 && t <= max + 1e-9);
+      return { min, max, ticks };
+    }
+
+    computeAutoY2Bounds(y2Min, y2Max, view) {
+      const dMin = Number.isFinite(y2Min) ? y2Min : 0;
+      const dMax = Number.isFinite(y2Max) ? y2Max : 10;
+      const span = Math.max(dMax - dMin, Math.abs(dMax) * 0.1, 1);
+
+      const hasMin = view?.y2Min !== null && view?.y2Min !== undefined;
+      const hasMax = view?.y2Max !== null && view?.y2Max !== undefined;
+
+      if (hasMin && hasMax) {
+        let min = view.y2Min;
+        let max = view.y2Max;
+        if (min >= max) max = min + 1;
+        const ticks = DataUtils.niceScale(min, max, 6).ticks.filter(t => t >= min - 1e-9 && t <= max + 1e-9);
+        return { min, max, ticks };
+      }
+
+      let autoMin;
+      if (hasMin) {
+        autoMin = view.y2Min;
+      } else {
+        const minCandidate = dMin >= 0 ? Math.max(0, dMin - span * 0.25) : (dMin - span * 0.25);
+        const baseScale = DataUtils.niceScale(minCandidate, dMax, 5);
+        autoMin = dMin >= 0 ? Math.max(0, baseScale.min) : baseScale.min;
+      }
+
+      let autoMax;
+      if (hasMax) {
+        autoMax = view.y2Max;
+      } else {
+        const neededSpan = Math.max(2 * (dMax - autoMin), span * 2, 1e-3);
+        const targetTop = autoMin + neededSpan;
+        const topScale = DataUtils.niceScale(autoMin, targetTop, 6);
+        autoMax = topScale.max;
+      }
+
+      if (autoMin >= autoMax) autoMax = autoMin + 1;
+      const ticks = DataUtils.niceScale(autoMin, autoMax, 6).ticks.filter(t => t >= autoMin - 1e-9 && t <= autoMax + 1e-9);
+      return { min: autoMin, max: autoMax, ticks };
+    }
+
+    computePlotBox(totalW, totalH, aspectRatio, hasY2, legendRows, legendConfig = null, typography = null) {
       const compact = totalW < 520 || totalH < 340;
       const outerPadX = compact ? 10 : 18;
       const outerPadY = compact ? 8 : 14;
-      const padLeft = (compact ? 58 : 70) + outerPadX;
-      const padRight = (hasY2 ? (compact ? 58 : 70) : 20) + outerPadX;
-      const padTop = (compact ? 16 : 20) + legendRows * 19 + outerPadY;
-      const padBottom = (compact ? 44 : 52) + outerPadY;
+      const titleExtra = Math.max(0, ((typography?.axisTitleSize || 12.5) - 12.5) * 1.4);
+      const tickExtra = Math.max(0, ((typography?.axisTickSize || 11.5) - 11.5) * 1.2);
+      const padLeft = Math.ceil((compact ? 58 : 70) + outerPadX + titleExtra + tickExtra);
+      const padRight = Math.ceil((hasY2 ? ((compact ? 58 : 70) + titleExtra + tickExtra) : 20) + outerPadX);
+      const reserveTopLegend = (!legendConfig || (legendConfig.visible !== false && legendConfig.position === 'top')) ? legendRows : 0;
+      const topLegendSpace = reserveTopLegend > 0 ? reserveTopLegend * Math.max(18, ((legendConfig?.fontSize || 11.5) + 7)) : 0;
+      const padTop = (compact ? 14 : 18) + topLegendSpace + outerPadY;
+      const padBottom = Math.ceil((compact ? 44 : 52) + outerPadY + titleExtra + tickExtra);
 
       const availW = Math.max(100, totalW - padLeft - padRight);
       const availH = Math.max(100, totalH - padTop - padBottom);
@@ -162,21 +365,55 @@
       const hasY2 = view.y2Metric !== 'none' && renderedSeries.some(s => s.y2Points.length > 0);
       const hasRptMarkers = view.showRptOverlay && renderedSeries.some(s => s.y1RptPoints.length > 0);
 
+      const dispCfg = this.state.displayConfig || normalizeDisplayConfig(null);
+      const y1Style = dispCfg.style.y1;
+      const y2Style = dispCfg.style.y2;
+      const legendCfg = dispCfg.legend;
+      const typoCfg = dispCfg.typography || DEFAULT_TYPOGRAPHY;
+      const legendFontSize = Math.min(14, Math.max(9, Number(legendCfg.fontSize) || 11.5));
+      const axisTitleSize = Math.min(18, Math.max(9, Number(typoCfg.axisTitleSize) || 12.5));
+      const axisTickSize = Math.min(16, Math.max(8, Number(typoCfg.axisTickSize) || 11.5));
+      const customLegendLabels = legendCfg.customLabels || {};
+      const { xLabel, y1Label, y2Label } = this.getAxisLabels(view, dispCfg);
+      const y2CustomAxisColor = (y2Style.colorMode === 'custom' && y2Style.customColor) ? y2Style.customColor : null;
+
       const legendItems = [];
       for (const s of renderedSeries) {
-        legendItems.push({ label: s.dataset.displayName, color: s.dataset.color, kind: 'y1' });
+        const customName = typeof customLegendLabels[s.dataset.id] === 'string'
+          ? customLegendLabels[s.dataset.id].trim()
+          : '';
+        legendItems.push({
+          label: customName || s.dataset.displayName,
+          color: s.dataset.color,
+          kind: 'y1',
+          lineStyle: y1Style.lineStyle,
+          lineWidth: y1Style.lineWidth,
+          marker: y1Style.marker,
+          markerSize: y1Style.markerSize
+        });
       }
       if (hasRptMarkers) {
-        legendItems.push({ label: 'RPT Ref.', color: '#334155', kind: 'rpt' });
+        const customRpt = typeof customLegendLabels.__rpt === 'string' ? customLegendLabels.__rpt.trim() : '';
+        legendItems.push({ label: customRpt || 'RPT Ref.', color: '#334155', kind: 'rpt' });
       }
       if (hasY2) {
-        const { y2Label } = this.getAxisLabels(view);
-        legendItems.push({ label: `Y2: ${y2Label}`, color: '#475569', kind: 'y2' });
+        const y2LegBase = y2Label || ChartRenderer.resolvePresetAxisLabels(view, dispCfg.axisTitlePreset).y2Label || 'Y2';
+        const autoY2Legend = `${legendCfg.showY2Prefix !== false ? 'Y2: ' : ''}${y2LegBase}`;
+        const customY2 = typeof customLegendLabels.__y2 === 'string' ? customLegendLabels.__y2.trim() : '';
+        legendItems.push({
+          label: customY2 || autoY2Legend,
+          color: y2CustomAxisColor || '#475569',
+          kind: 'y2',
+          lineStyle: y2Style.lineStyle,
+          lineWidth: y2Style.lineWidth,
+          marker: y2Style.marker,
+          markerSize: y2Style.markerSize
+        });
       }
 
       const itemsPerRow = cssW < 520 ? 2 : 4;
-      const legendRows = Math.max(1, Math.ceil(legendItems.length / itemsPerRow));
-      const plot = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, legendRows);
+      const legendRows = legendCfg.visible === false ? 0 : Math.max(1, Math.ceil(legendItems.length / itemsPerRow));
+      const plot = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, legendRows, legendCfg, { axisTitleSize, axisTickSize });
 
       let xMin = Infinity, xMax = -Infinity;
       let y1Min = Infinity, y1Max = -Infinity;
@@ -207,9 +444,6 @@
       if (!Number.isFinite(y1Min)) { y1Min = 0; y1Max = 100; }
       if (!Number.isFinite(y2Min)) { y2Min = 0; y2Max = 10; }
 
-      const y1Pad = (y1Max - y1Min) * 0.06 || 1;
-      const y2Pad = (y2Max - y2Min) * 0.1 || 0.5;
-
       const zoom = this.state.zoomOverride;
       const syncedX = this.state.syncedXRange;
 
@@ -219,26 +453,17 @@
       } else if (syncedX) {
         xBounds = DataUtils.niceScale(syncedX[0], syncedX[1], 6);
       } else {
-        xBounds = DataUtils.niceScale(
-          view.xMin !== null ? view.xMin : Math.max(0, xMin),
-          view.xMax !== null ? view.xMax : xMax,
-          6
-        );
+        xBounds = this.computeAutoXBounds(xMax, view.xMin, view.xMax);
       }
 
-      const y1RawMin = zoom ? zoom.y1Min : (view.y1Min !== null ? view.y1Min : y1Min - y1Pad);
-      const y1RawMax = zoom ? zoom.y1Max : (view.y1Max !== null ? view.y1Max : y1Max + y1Pad);
-      const y1Bounds = (view.y1Min !== null && view.y1Max !== null && !zoom)
-        ? { min: view.y1Min, max: view.y1Max, ticks: DataUtils.niceScale(view.y1Min, view.y1Max, 6).ticks }
-        : DataUtils.niceScale(y1RawMin, y1RawMax, 6);
-      if (view.y1Min !== null && !zoom) y1Bounds.min = view.y1Min;
-      if (view.y1Max !== null && !zoom) y1Bounds.max = view.y1Max;
+      let y1Bounds;
+      if (zoom) {
+        y1Bounds = DataUtils.niceScale(zoom.y1Min, zoom.y1Max, 6);
+      } else {
+        y1Bounds = this.computeAutoY1Bounds(y1Max, view);
+      }
 
-      const y2RawMin = view.y2Min !== null ? view.y2Min : Math.max(0, y2Min - y2Pad);
-      const y2RawMax = view.y2Max !== null ? view.y2Max : y2Max + y2Pad;
-      const y2Bounds = DataUtils.niceScale(y2RawMin, y2RawMax, 6);
-      if (view.y2Min !== null) y2Bounds.min = view.y2Min;
-      if (view.y2Max !== null) y2Bounds.max = view.y2Max;
+      const y2Bounds = this.computeAutoY2Bounds(y2Min, y2Max, view);
 
       const mapX = (x) => plot.x + ((x - xBounds.min) / Math.max(1e-9, xBounds.max - xBounds.min)) * plot.w;
       const mapY1 = (y) => plot.y + plot.h - ((y - y1Bounds.min) / Math.max(1e-9, y1Bounds.max - y1Bounds.min)) * plot.h;
@@ -269,21 +494,31 @@
       ctx.rect(plot.x, plot.y, plot.w, plot.h);
       ctx.clip();
 
-      // 1) Y1 Solid Lines
+      // 1) Y1 Lines & Optional Markers
+      const y1Dash = this._getLineDash(y1Style.lineStyle);
+      const y1Width = Math.min(3.5, Math.max(0.8, Number(y1Style.lineWidth) || 2.0));
       for (const s of renderedSeries) {
         const pts = s.y1MainPoints;
         if (!pts.length) continue;
-        ctx.strokeStyle = s.dataset.color;
-        ctx.lineWidth = 2.0;
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        pts.forEach((p, idx) => {
-          const px = mapX(p.x);
-          const py = mapY1(p.y);
-          if (idx === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        });
-        ctx.stroke();
+        if (y1Dash !== null) {
+          ctx.strokeStyle = s.dataset.color;
+          ctx.lineWidth = y1Width;
+          ctx.setLineDash(y1Dash);
+          ctx.beginPath();
+          pts.forEach((p, idx) => {
+            const px = mapX(p.x);
+            const py = mapY1(p.y);
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (y1Style.marker && y1Style.marker !== 'none') {
+          for (const p of pts) {
+            this._drawMarker(ctx, y1Style.marker, mapX(p.x), mapY1(p.y), y1Style.markerSize, s.dataset.color, '#FFFFFF', 1.1);
+          }
+        }
       }
 
       // 2) RPT Markers
@@ -309,34 +544,33 @@
         }
       }
 
-      // 3) Y2 Dashed + Markers
+      // 3) Y2 Lines & Optional Markers
       if (hasY2) {
+        const y2Dash = this._getLineDash(y2Style.lineStyle);
+        const y2Width = Math.min(3.5, Math.max(0.8, Number(y2Style.lineWidth) || 1.6));
         for (const s of renderedSeries) {
           const pts = s.y2Points;
           if (!pts.length) continue;
-          ctx.strokeStyle = s.dataset.color;
-          ctx.lineWidth = 1.6;
-          ctx.setLineDash([5, 4]);
-          ctx.beginPath();
-          pts.forEach((p, idx) => {
-            const px = mapX(p.x);
-            const py = mapY2(p.y);
-            if (idx === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          });
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          ctx.fillStyle = s.dataset.color;
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 1.2;
-          for (const p of pts) {
-            const px = mapX(p.x);
-            const py = mapY2(p.y);
+          const y2Color = y2CustomAxisColor || s.dataset.color;
+          if (y2Dash !== null) {
+            ctx.strokeStyle = y2Color;
+            ctx.lineWidth = y2Width;
+            ctx.setLineDash(y2Dash);
             ctx.beginPath();
-            ctx.arc(px, py, 3.6, 0, Math.PI * 2);
-            ctx.fill();
+            pts.forEach((p, idx) => {
+              const px = mapX(p.x);
+              const py = mapY2(p.y);
+              if (idx === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            });
             ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          if (y2Style.marker && y2Style.marker !== 'none') {
+            for (const p of pts) {
+              this._drawMarker(ctx, y2Style.marker, mapX(p.x), mapY2(p.y), y2Style.markerSize, y2Color, '#FFFFFF', 1.2);
+            }
           }
         }
       }
@@ -371,8 +605,10 @@
       ctx.lineWidth = 1.2;
       ctx.strokeRect(Math.round(plot.x) + 0.5, Math.round(plot.y) + 0.5, plot.w, plot.h);
 
-      const numFont = `${plot.compact ? 10.5 : 11.5}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
-      const titleFont = `bold ${plot.compact ? 11.5 : 12.5}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+      const effTickSize = plot.compact ? Math.max(8, axisTickSize - 1) : axisTickSize;
+      const effTitleSize = plot.compact ? Math.max(9, axisTitleSize - 1) : axisTitleSize;
+      const numFont = `${effTickSize}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+      const titleFont = `bold ${effTitleSize}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
       ctx.fillStyle = '#334155';
       ctx.font = numFont;
 
@@ -409,6 +645,7 @@
       if (hasY2) {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
+        ctx.fillStyle = y2CustomAxisColor || '#334155';
         const y2Dec = (y2Bounds.max - y2Bounds.min) < 5 ? 2 : 1;
         for (const tick of y2Bounds.ticks) {
           if (tick < y2Bounds.min - 1e-9 || tick > y2Bounds.max + 1e-9) continue;
@@ -416,23 +653,22 @@
           ctx.beginPath();
           ctx.moveTo(plot.x + plot.w, py);
           ctx.lineTo(plot.x + plot.w + 4, py);
-          ctx.strokeStyle = '#334155';
+          ctx.strokeStyle = y2CustomAxisColor || '#334155';
           ctx.stroke();
           ctx.fillText(tick.toFixed(y2Dec).replace(/\.0$/, ''), plot.x + plot.w + 7, py);
         }
       }
 
       // Axis Titles
-      const { xLabel, y1Label, y2Label } = this.getAxisLabels(view);
       ctx.fillStyle = '#0F172A';
       ctx.font = titleFont;
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(xLabel, plot.x + plot.w / 2, plot.y + plot.h + (plot.compact ? 22 : 26));
+      ctx.fillText(xLabel, plot.x + plot.w / 2, plot.y + plot.h + (plot.compact ? 16 : 19) + Math.round(effTickSize * 0.65));
 
       ctx.save();
-      ctx.translate(plot.x - (plot.compact ? 42 : 50), plot.y + plot.h / 2);
+      ctx.translate(plot.x - ((plot.compact ? 36 : 42) + Math.round(effTickSize * 0.7)), plot.y + plot.h / 2);
       ctx.rotate(-Math.PI / 2);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -441,7 +677,8 @@
 
       if (hasY2) {
         ctx.save();
-        ctx.translate(plot.x + plot.w + (plot.compact ? 44 : 52), plot.y + plot.h / 2);
+        ctx.fillStyle = y2CustomAxisColor || '#0F172A';
+        ctx.translate(plot.x + plot.w + ((plot.compact ? 38 : 44) + Math.round(effTickSize * 0.7)), plot.y + plot.h / 2);
         ctx.rotate(Math.PI / 2);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -449,55 +686,59 @@
         ctx.restore();
       }
 
-      // Top Legend
-      ctx.font = `${plot.compact ? 10.5 : 11.5}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
-      for (let row = 0; row < legendRows; row++) {
-        const slice = legendItems.slice(row * itemsPerRow, (row + 1) * itemsPerRow);
-        const widths = slice.map(it => 24 + ctx.measureText(it.label).width + 12);
-        const rowW = widths.reduce((a, b) => a + b, 0) - 12;
-        let curX = plot.x + (plot.w - rowW) / 2;
-        const curY = plot.y - 13 - (legendRows - 1 - row) * 18;
+      // Legend (Top external or Inside-plot boxed)
+      if (legendCfg.visible !== false && legendItems.length) {
+        ctx.font = `${legendFontSize}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
 
-        slice.forEach((it, idx) => {
-          ctx.strokeStyle = it.color;
-          ctx.fillStyle = it.color;
-          if (it.kind === 'y1') {
-            ctx.lineWidth = 2.2;
-            ctx.setLineDash([]);
-            ctx.beginPath();
-            ctx.moveTo(curX, curY);
-            ctx.lineTo(curX + 16, curY);
-            ctx.stroke();
-          } else if (it.kind === 'rpt') {
-            ctx.fillStyle = '#FFFFFF';
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            const cx = curX + 8;
-            ctx.moveTo(cx, curY - 4.5);
-            ctx.lineTo(cx + 4.5, curY);
-            ctx.lineTo(cx, curY + 4.5);
-            ctx.lineTo(cx - 4.5, curY);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-          } else {
-            ctx.lineWidth = 1.6;
-            ctx.setLineDash([4, 3]);
-            ctx.beginPath();
-            ctx.moveTo(curX, curY);
-            ctx.lineTo(curX + 16, curY);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.beginPath();
-            ctx.arc(curX + 8, curY, 3, 0, Math.PI * 2);
-            ctx.fill();
+        if (!legendCfg.position || legendCfg.position === 'top') {
+          const rowStep = Math.max(17, legendFontSize + 6);
+          for (let row = 0; row < legendRows; row++) {
+            const slice = legendItems.slice(row * itemsPerRow, (row + 1) * itemsPerRow);
+            const widths = slice.map(it => 24 + ctx.measureText(it.label).width + 12);
+            const rowW = widths.reduce((a, b) => a + b, 0) - 12;
+            let curX = plot.x + (plot.w - rowW) / 2;
+            const curY = plot.y - 12 - (legendRows - 1 - row) * rowStep;
+
+            slice.forEach((it, idx) => {
+              this._drawLegendSwatch(ctx, it, curX, curY);
+              ctx.fillStyle = '#0F172A';
+              ctx.fillText(it.label, curX + 21, curY);
+              curX += widths[idx];
+            });
           }
-          ctx.fillStyle = '#0F172A';
-          ctx.fillText(it.label, curX + 21, curY);
-          curX += widths[idx];
-        });
+        } else {
+          const padX = 10;
+          const padY = 7;
+          const rowH = Math.max(16, legendFontSize + 5);
+          const maxLabelW = legendItems.reduce((m, it) => Math.max(m, ctx.measureText(it.label).width), 0);
+          const boxW = Math.min(plot.w - 16, Math.ceil(21 + maxLabelW + padX * 2));
+          const boxH = Math.min(plot.h - 16, padY * 2 + legendItems.length * rowH);
+          const inset = 10;
+          const isRight = legendCfg.position === 'inside-tr' || legendCfg.position === 'inside-br';
+          const isBottom = legendCfg.position === 'inside-br' || legendCfg.position === 'inside-bl';
+          const bx = isRight ? (plot.x + plot.w - boxW - inset) : (plot.x + inset);
+          const by = isBottom ? (plot.y + plot.h - boxH - inset) : (plot.y + inset);
+
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.strokeStyle = '#CBD5E1';
+          ctx.lineWidth = 1;
+          ctx.fillRect(bx, by, boxW, boxH);
+          ctx.strokeRect(bx + 0.5, by + 0.5, boxW, boxH);
+          ctx.beginPath();
+          ctx.rect(bx + 1, by + 1, Math.max(0, boxW - 2), Math.max(0, boxH - 2));
+          ctx.clip();
+
+          legendItems.forEach((it, idx) => {
+            const cy = by + padY + rowH * idx + rowH / 2;
+            this._drawLegendSwatch(ctx, it, bx + padX, cy);
+            ctx.fillStyle = '#0F172A';
+            ctx.fillText(it.label, bx + padX + 21, cy);
+          });
+          ctx.restore();
+        }
       }
 
       if (!isExport) {
@@ -633,7 +874,11 @@
     _renderTooltip(clientX, clientY, cycleX) {
       const view = this.state.view;
       const rowsHtml = [];
-      const { y2Label } = this.getAxisLabels(view);
+      const dispCfg = this.state.displayConfig || normalizeDisplayConfig(null);
+      const { y2Label } = this.getAxisLabels(view, dispCfg);
+      const y2CustomColor = (dispCfg.style?.y2?.colorMode === 'custom' && dispCfg.style?.y2?.customColor)
+        ? dispCfg.style.y2.customColor
+        : null;
       const y1Unit = view.y1Metric.startsWith('retention') ? '%' : (view.y1Metric === 'energy' ? 'Wh' : 'Ah');
 
       for (const s of this.state.lastRenderedSeries) {
@@ -661,7 +906,7 @@
         if (pY2) {
           rowsHtml.push(`
             <div class="tt-row">
-              <span class="tt-label"><span class="tt-dot" style="background:${s.dataset.color}"></span>${y2Label}</span>
+              <span class="tt-label"><span class="tt-dot" style="background:${y2CustomColor || s.dataset.color}"></span>${y2Label || 'Y2'}</span>
               <span class="tt-val">${pY2.y.toFixed(2)}</span>
             </div>
           `);

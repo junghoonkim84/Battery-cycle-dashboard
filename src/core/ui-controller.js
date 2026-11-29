@@ -5,6 +5,21 @@
   const METRIC_FORMULAS = RULES.metricFormulas || {};
   const CHART_PRESETS = RULES.chartPresets || {};
   const DEFAULT_SPECS = METRIC_FORMULAS.defaultSpecs || { capAh: 5.5, engWh: 20.0, eolPct: 80 };
+  const DEFAULT_STYLE = CHART_PRESETS.DEFAULT_CHART_STYLE || {
+    y1: { lineStyle: 'solid', lineWidth: 2.0, marker: 'none', markerSize: 3.5 },
+    y2: { lineStyle: 'dashed', lineWidth: 1.6, marker: 'circle', markerSize: 3.5, colorMode: 'cell', customColor: '#BE123C' }
+  };
+  const DEFAULT_LEGEND = CHART_PRESETS.DEFAULT_LEGEND_CONFIG || {
+    visible: true,
+    position: 'top',
+    fontSize: 11.5,
+    showY2Prefix: true,
+    customLabels: {}
+  };
+  const DEFAULT_TYPOGRAPHY = CHART_PRESETS.DEFAULT_TYPOGRAPHY || {
+    axisTitleSize: 12.5,
+    axisTickSize: 11.5
+  };
   const {
     DataUtils,
     CsvParser,
@@ -28,6 +43,7 @@
       syncedXRange: null,
       sharedKpiCollapsed: false,
       activePropTab: 'metrics',
+      defaultAxisTitlePreset: CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
       commonSpecCap: DEFAULT_SPECS.capAh,
       commonSpecEng: DEFAULT_SPECS.engWh,
       eolEnabled: false,
@@ -47,6 +63,14 @@
         title: customTitle || `그래프 ${this.state.chartSeq}`,
         cellIds: [],
         aspectRatio: CHART_PRESETS.defaultAspectRatio || '4:3',
+        axisTitlePreset: this.state.defaultAxisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
+        axisTitles: { x: '', y1: '', y2: '' },
+        style: {
+          y1: { ...DEFAULT_STYLE.y1 },
+          y2: { ...DEFAULT_STYLE.y2 }
+        },
+        legend: { ...DEFAULT_LEGEND, customLabels: {} },
+        typography: { ...DEFAULT_TYPOGRAPHY },
         kpiCollapsed: false,
         view: {
           xAxis: 'totalCycle',
@@ -146,9 +170,31 @@
         y1MaxInput: $('y1MaxInput'),
         y2MinInput: $('y2MinInput'),
         y2MaxInput: $('y2MaxInput'),
+        xTitleInput: $('xTitleInput'),
+        y1TitleInput: $('y1TitleInput'),
+        y2TitleInput: $('y2TitleInput'),
         btnResetAxes: $('btnResetAxes'),
         propChartTitleInput: $('propChartTitleInput'),
         propAspectSelect: $('propAspectSelect'),
+        propAxisPresetSelect: $('propAxisPresetSelect'),
+
+        y1LineStyleSelect: $('y1LineStyleSelect'),
+        y1LineWidthInput: $('y1LineWidthInput'),
+        y1MarkerSelect: $('y1MarkerSelect'),
+        y1MarkerSizeInput: $('y1MarkerSizeInput'),
+        y2LineStyleSelect: $('y2LineStyleSelect'),
+        y2LineWidthInput: $('y2LineWidthInput'),
+        y2MarkerSelect: $('y2MarkerSelect'),
+        y2MarkerSizeInput: $('y2MarkerSizeInput'),
+        y2ColorModeSelect: $('y2ColorModeSelect'),
+        y2CustomColorInput: $('y2CustomColorInput'),
+
+        legendVisibleCheck: $('legendVisibleCheck'),
+        legendPositionSelect: $('legendPositionSelect'),
+        legendFontSizeInput: $('legendFontSizeInput'),
+        legendShowY2PrefixCheck: $('legendShowY2PrefixCheck'),
+        btnResetLegendLabels: $('btnResetLegendLabels'),
+        propLegendLabelsList: $('propLegendLabelsList'),
 
         tooltip: $('chartTooltip'),
         dropOverlay: $('dropOverlay'),
@@ -156,6 +202,9 @@
         hitlModal: $('hitlModal'),
         hitlModalTitle: $('hitlModalTitle'),
         hitlModalMeta: $('hitlModalMeta'),
+        hitlDisplayNameInput: $('hitlDisplayNameInput'),
+        hitlOriginalFileHint: $('hitlOriginalFileHint'),
+        hitlAxisPresetSelect: $('hitlAxisPresetSelect'),
         hitlChargeModeBadge: $('hitlChargeModeBadge'),
         hitlMainFlow: $('hitlMainFlow'),
         hitlRptBadge: $('hitlRptBadge'),
@@ -188,6 +237,9 @@
           if (parsed.gridMode && ['1', '2', '2x2'].includes(parsed.gridMode)) {
             this.state.gridMode = parsed.gridMode;
           }
+          if (parsed.defaultAxisTitlePreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[parsed.defaultAxisTitlePreset]) {
+            this.state.defaultAxisTitlePreset = parsed.defaultAxisTitlePreset;
+          }
           const legacySpec = parsed.commonSpec ?? parsed.view?.specValue;
           if (Number.isFinite(parsed.commonSpecCap) && parsed.commonSpecCap > 0) {
             this.state.commonSpecCap = parsed.commonSpecCap;
@@ -207,6 +259,7 @@
       try {
         localStorage.setItem(this.PREFS_KEY, JSON.stringify({
           gridMode: this.state.gridMode,
+          defaultAxisTitlePreset: this.state.defaultAxisTitlePreset,
           commonSpecCap: this.state.commonSpecCap,
           commonSpecEng: this.state.commonSpecEng
         }));
@@ -396,6 +449,7 @@
         const chart = this.getActiveChart();
         if (!chart) return;
         chart.view.showRptOverlay = d.rptOverlayCheck.checked;
+        this.syncRightPanelLegendLabels();
         this.redrawSingleChart(chart.id);
       });
 
@@ -413,6 +467,7 @@
         const chart = this.getActiveChart();
         if (!chart) return;
         Object.assign(chart.view, { xMin: null, xMax: null, y1Min: null, y1Max: null, y2Min: null, y2Max: null });
+        chart.axisTitles = { x: '', y1: '', y2: '' };
         this.state.syncedXRange = null;
         this.renderers.get(chart.id)?.resetZoom();
         this.syncRightPanel();
@@ -435,6 +490,108 @@
         const cardSelect = d.chartsGrid.querySelector(`.multi-chart-card[data-chart-id="${chart.id}"] .chart-ratio-select`);
         if (cardSelect) cardSelect.value = chart.aspectRatio;
         this.redrawSingleChart(chart.id);
+      });
+
+      d.propAxisPresetSelect.addEventListener('change', () => {
+        const chart = this.getActiveChart();
+        if (!chart) return;
+        chart.axisTitlePreset = d.propAxisPresetSelect.value;
+        this.syncRightPanel();
+        this.redrawSingleChart(chart.id);
+      });
+
+      const bindAxisTitle = (el, axisKey) => {
+        el.addEventListener('input', () => {
+          const chart = this.getActiveChart();
+          if (!chart) return;
+          this.ensureChartDisplayDefaults(chart);
+          chart.axisTitles[axisKey] = el.value;
+          this.redrawSingleChart(chart.id);
+        });
+      };
+      bindAxisTitle(d.xTitleInput, 'x');
+      bindAxisTitle(d.y1TitleInput, 'y1');
+      bindAxisTitle(d.y2TitleInput, 'y2');
+
+      const bindStyleVal = (el, axisKey, prop, isNum = false, minVal = 0.5, maxVal = 10, eventName = 'change') => {
+        el.addEventListener(eventName, () => {
+          const chart = this.getActiveChart();
+          if (!chart) return;
+          this.ensureChartDisplayDefaults(chart);
+          if (isNum) {
+            const v = Number(el.value);
+            if (!Number.isFinite(v)) return;
+            chart.style[axisKey][prop] = Math.min(maxVal, Math.max(minVal, v));
+          } else {
+            chart.style[axisKey][prop] = el.value;
+          }
+          if (axisKey === 'y2' && prop === 'colorMode') {
+            this.syncRightPanel();
+          }
+          this.redrawSingleChart(chart.id);
+        });
+      };
+      bindStyleVal(d.y1LineStyleSelect, 'y1', 'lineStyle', false);
+      bindStyleVal(d.y1LineWidthInput, 'y1', 'lineWidth', true, 1.0, 3.0, 'input');
+      bindStyleVal(d.y1MarkerSelect, 'y1', 'marker', false);
+      bindStyleVal(d.y1MarkerSizeInput, 'y1', 'markerSize', true, 2.0, 6.0, 'input');
+
+      bindStyleVal(d.y2LineStyleSelect, 'y2', 'lineStyle', false);
+      bindStyleVal(d.y2LineWidthInput, 'y2', 'lineWidth', true, 1.0, 3.0, 'input');
+      bindStyleVal(d.y2MarkerSelect, 'y2', 'marker', false);
+      bindStyleVal(d.y2MarkerSizeInput, 'y2', 'markerSize', true, 2.0, 6.0, 'input');
+      bindStyleVal(d.y2ColorModeSelect, 'y2', 'colorMode', false);
+      bindStyleVal(d.y2CustomColorInput, 'y2', 'customColor', false, 0, 0, 'input');
+
+      d.legendVisibleCheck.addEventListener('change', () => {
+        const chart = this.getActiveChart();
+        if (!chart) return;
+        this.ensureChartDisplayDefaults(chart);
+        chart.legend.visible = d.legendVisibleCheck.checked;
+        this.syncRightPanel();
+        this.redrawSingleChart(chart.id);
+      });
+      d.legendPositionSelect.addEventListener('change', () => {
+        const chart = this.getActiveChart();
+        if (!chart) return;
+        this.ensureChartDisplayDefaults(chart);
+        chart.legend.position = d.legendPositionSelect.value;
+        this.redrawSingleChart(chart.id);
+      });
+      d.legendFontSizeInput.addEventListener('input', () => {
+        const chart = this.getActiveChart();
+        if (!chart) return;
+        this.ensureChartDisplayDefaults(chart);
+        const v = Number(d.legendFontSizeInput.value);
+        if (!Number.isFinite(v)) return;
+        chart.legend.fontSize = Math.min(14, Math.max(9, v));
+        const popVal = d.chartsGrid.querySelector(`.multi-chart-card[data-chart-id="${chart.id}"] .font-step-val[data-font-key="legendSize"]`);
+        if (popVal) popVal.textContent = `${chart.legend.fontSize.toFixed(1).replace(/\.0$/, '')}px`;
+        this.redrawSingleChart(chart.id);
+      });
+      d.legendShowY2PrefixCheck.addEventListener('change', () => {
+        const chart = this.getActiveChart();
+        if (!chart) return;
+        this.ensureChartDisplayDefaults(chart);
+        chart.legend.showY2Prefix = d.legendShowY2PrefixCheck.checked;
+        this.syncRightPanelLegendLabels();
+        this.redrawSingleChart(chart.id);
+      });
+      d.btnResetLegendLabels.addEventListener('click', () => {
+        const chart = this.getActiveChart();
+        if (!chart) return;
+        this.ensureChartDisplayDefaults(chart);
+        chart.legend.customLabels = {};
+        this.syncRightPanelLegendLabels();
+        this.redrawSingleChart(chart.id);
+      });
+
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.font-popover-wrap')) return;
+        this.closeAllFontPopovers();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') this.closeAllFontPopovers();
       });
 
       d.btnExportCsv.addEventListener('click', () => this.exportCleanedCsv());
@@ -605,7 +762,7 @@
     openHitlModal(item) {
       this.state.currentHitlItem = item;
       const d = this.dom;
-      const { parsed, config } = item;
+      const { parsed, config, existingDatasetId } = item;
 
       const remaining = this.state.pendingQueue.length;
       d.hitlModalTitle.textContent = `평가 패턴 자동 분석 확인 — ${parsed.fileName}`;
@@ -622,6 +779,12 @@
         metaTags.push(`<span class="meta-tag matched">✓ 저장 템플릿 자동 매칭: ${config.matchedTemplateName}</span>`);
       }
       d.hitlModalMeta.innerHTML = metaTags.join('');
+
+      const existingDs = existingDatasetId ? this.state.datasets.find(x => x.id === existingDatasetId) : null;
+      const baseName = parsed.fileName.replace(/\.[^/.]+$/, '');
+      d.hitlDisplayNameInput.value = existingDs ? existingDs.displayName : baseName;
+      d.hitlOriginalFileHint.textContent = `원본: ${parsed.fileName}`;
+      d.hitlAxisPresetSelect.value = this.state.defaultAxisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short';
 
       d.chkSaveTemplate.checked = false;
       d.txtTemplateName.disabled = true;
@@ -821,6 +984,13 @@
 
       const { existingDatasetId, targetChartId, parsed, cycles, config } = item;
       const records = CycleAggregator.aggregate(cycles, config);
+      const baseName = parsed.fileName.replace(/\.[^/.]+$/, '');
+      const customDisplayName = (this.dom.hitlDisplayNameInput?.value || '').trim() || baseName;
+      const selectedPreset = this.dom.hitlAxisPresetSelect?.value;
+      if (selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+        this.state.defaultAxisTitlePreset = selectedPreset;
+        this.savePreferences();
+      }
 
       if (this.dom.chkSaveTemplate.checked) {
         const tpl = TemplateMatcher.createTemplate(this.dom.txtTemplateName.value, config);
@@ -830,16 +1000,20 @@
       if (existingDatasetId) {
         const ds = this.state.datasets.find(d => d.id === existingDatasetId);
         if (ds) {
+          ds.displayName = customDisplayName;
           ds.config = config;
           ds.records = records;
+        }
+        const activeChart = this.getActiveChart();
+        if (activeChart && selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+          activeChart.axisTitlePreset = selectedPreset;
         }
       } else {
         const idx = this.state.datasets.length;
         const palette = DataUtils.ENGINEERING_PALETTE;
-        const baseName = parsed.fileName.replace(/\.[^/.]+$/, '');
         const ds = {
           id: `cell_${Date.now()}_${idx}`,
-          displayName: baseName,
+          displayName: customDisplayName,
           color: palette[idx % palette.length],
           parsed,
           cycles,
@@ -850,9 +1024,14 @@
         this.state.selectedDatasetId = ds.id;
 
         const targetChart = this.state.charts.find(c => c.id === (targetChartId || this.state.activeChartId)) || this.getActiveChart();
-        if (targetChart && !targetChart.cellIds.includes(ds.id)) {
-          targetChart.cellIds.push(ds.id);
-          this.state.activeChartId = targetChart.id;
+        if (targetChart) {
+          if (selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+            targetChart.axisTitlePreset = selectedPreset;
+          }
+          if (!targetChart.cellIds.includes(ds.id)) {
+            targetChart.cellIds.push(ds.id);
+            this.state.activeChartId = targetChart.id;
+          }
         }
       }
 
@@ -1071,6 +1250,152 @@
       `;
     },
 
+    closeAllFontPopovers(exceptChartId = null) {
+      this.dom.chartsGrid.querySelectorAll('.font-popover-wrap').forEach(wrap => {
+        if (exceptChartId && wrap.dataset.chartId === exceptChartId) return;
+        wrap.querySelector('.font-popover')?.classList.remove('open');
+        wrap.querySelector('.btn-font-toggle')?.classList.remove('active');
+      });
+    },
+
+    _createFontPopoverWrap(chart) {
+      this.ensureChartDisplayDefaults(chart);
+      const wrap = document.createElement('div');
+      wrap.className = 'font-popover-wrap';
+      wrap.dataset.chartId = chart.id;
+
+      const btnToggle = document.createElement('button');
+      btnToggle.type = 'button';
+      btnToggle.className = 'btn-font-toggle';
+      btnToggle.textContent = 'Aa';
+      btnToggle.title = '축 제목 · 눈금 · 범례 글씨 크기 조절';
+
+      const pop = document.createElement('div');
+      pop.className = 'font-popover';
+      pop.addEventListener('click', (e) => e.stopPropagation());
+      pop.addEventListener('mousedown', (e) => e.stopPropagation());
+
+      const popHead = document.createElement('div');
+      popHead.className = 'font-popover-head';
+      popHead.innerHTML = '<span>글씨 크기 (px)</span>';
+      pop.appendChild(popHead);
+
+      const fmtVal = (v) => `${Number(v).toFixed(1).replace(/\.0$/, '')}px`;
+      const stepperRows = [
+        {
+          key: 'axisTitleSize',
+          label: '축 제목',
+          min: 9,
+          max: 18,
+          step: 0.5,
+          get: () => chart.typography.axisTitleSize,
+          set: (val) => { chart.typography.axisTitleSize = val; }
+        },
+        {
+          key: 'axisTickSize',
+          label: '축 눈금',
+          min: 8,
+          max: 16,
+          step: 0.5,
+          get: () => chart.typography.axisTickSize,
+          set: (val) => { chart.typography.axisTickSize = val; }
+        },
+        {
+          key: 'legendSize',
+          label: '범례',
+          min: 9,
+          max: 14,
+          step: 0.5,
+          get: () => chart.legend.fontSize,
+          set: (val) => {
+            chart.legend.fontSize = val;
+            if (chart.id === this.state.activeChartId && this.dom.legendFontSizeInput) {
+              this.dom.legendFontSizeInput.value = val;
+            }
+          }
+        }
+      ];
+
+      const valEls = {};
+      for (const spec of stepperRows) {
+        const row = document.createElement('div');
+        row.className = 'font-popover-row';
+
+        const lbl = document.createElement('span');
+        lbl.textContent = spec.label;
+
+        const grp = document.createElement('div');
+        grp.className = 'font-step-group';
+
+        const btnDown = document.createElement('button');
+        btnDown.type = 'button';
+        btnDown.className = 'font-step-btn';
+        btnDown.textContent = '▼';
+        btnDown.title = `${spec.label} 축소`;
+
+        const valSpan = document.createElement('span');
+        valSpan.className = 'font-step-val';
+        valSpan.dataset.fontKey = spec.key;
+        valSpan.textContent = fmtVal(spec.get());
+        valEls[spec.key] = valSpan;
+
+        const btnUp = document.createElement('button');
+        btnUp.type = 'button';
+        btnUp.className = 'font-step-btn';
+        btnUp.textContent = '▲';
+        btnUp.title = `${spec.label} 확대`;
+
+        const applyDelta = (delta) => {
+          const next = Math.min(spec.max, Math.max(spec.min, Math.round((spec.get() + delta) * 10) / 10));
+          spec.set(next);
+          valSpan.textContent = fmtVal(next);
+          this.redrawSingleChart(chart.id);
+        };
+        btnDown.addEventListener('click', () => applyDelta(-spec.step));
+        btnUp.addEventListener('click', () => applyDelta(spec.step));
+
+        grp.appendChild(btnDown);
+        grp.appendChild(valSpan);
+        grp.appendChild(btnUp);
+        row.appendChild(lbl);
+        row.appendChild(grp);
+        pop.appendChild(row);
+      }
+
+      const foot = document.createElement('div');
+      foot.className = 'font-popover-foot';
+      const btnReset = document.createElement('button');
+      btnReset.type = 'button';
+      btnReset.className = 'btn-xs';
+      btnReset.textContent = '기본값 초기화';
+      btnReset.addEventListener('click', () => {
+        chart.typography = { ...DEFAULT_TYPOGRAPHY };
+        chart.legend.fontSize = DEFAULT_LEGEND.fontSize ?? 11.5;
+        stepperRows.forEach(s => { valEls[s.key].textContent = fmtVal(s.get()); });
+        if (chart.id === this.state.activeChartId && this.dom.legendFontSizeInput) {
+          this.dom.legendFontSizeInput.value = chart.legend.fontSize;
+        }
+        this.redrawSingleChart(chart.id);
+      });
+      foot.appendChild(btnReset);
+      pop.appendChild(foot);
+
+      btnToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = pop.classList.contains('open');
+        this.closeAllFontPopovers(isOpen ? null : chart.id);
+        if (!isOpen) {
+          stepperRows.forEach(s => { valEls[s.key].textContent = fmtVal(s.get()); });
+          pop.classList.add('open');
+          btnToggle.classList.add('active');
+        }
+      });
+
+      wrap.appendChild(btnToggle);
+      wrap.appendChild(pop);
+      return wrap;
+    },
+
     renderWorkspace() {
       this.updateCenterToolbar();
 
@@ -1166,6 +1491,7 @@
           this.renderers.get(chart.id)?.copyHighResPng(chart.title, (msg, type) => this.showToast(msg, type));
         });
 
+        ctrls.appendChild(this._createFontPopoverWrap(chart));
         ctrls.appendChild(ratioSel);
         ctrls.appendChild(btnCopyPng);
 
@@ -1317,23 +1643,65 @@
               </svg>
             </div>
             <h4>빈 그래프입니다</h4>
-            <p>우측 [그래프 속성 → 지표·셀] 또는 좌측 [로드된 셀 목록]에서 이 그래프에 표시할 셀을 선택하세요.</p>
+            <p>우측 [그래프 속성 → 지표/데이터 설정] 또는 좌측 [로드된 셀 목록]에서 이 그래프에 표시할 셀을 선택하세요.</p>
           `;
         }
       }
+    },
+
+    ensureChartDisplayDefaults(chart) {
+      if (!chart) return chart;
+      if (!chart.axisTitlePreset) {
+        chart.axisTitlePreset = this.state.defaultAxisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short';
+      }
+      if (!chart.axisTitles || typeof chart.axisTitles !== 'object') {
+        chart.axisTitles = { x: '', y1: '', y2: '' };
+      }
+      if (!chart.style || typeof chart.style !== 'object') {
+        chart.style = {
+          y1: { ...DEFAULT_STYLE.y1 },
+          y2: { ...DEFAULT_STYLE.y2 }
+        };
+      } else {
+        chart.style.y1 = { ...DEFAULT_STYLE.y1, ...(chart.style.y1 || {}) };
+        chart.style.y2 = { ...DEFAULT_STYLE.y2, ...(chart.style.y2 || {}) };
+      }
+      if (!chart.legend || typeof chart.legend !== 'object') {
+        chart.legend = { ...DEFAULT_LEGEND, customLabels: {} };
+      } else {
+        chart.legend = {
+          ...DEFAULT_LEGEND,
+          ...chart.legend,
+          customLabels: { ...(chart.legend.customLabels || {}) }
+        };
+      }
+      if (!chart.typography || typeof chart.typography !== 'object') {
+        chart.typography = { ...DEFAULT_TYPOGRAPHY };
+      } else {
+        chart.typography = { ...DEFAULT_TYPOGRAPHY, ...chart.typography };
+      }
+      return chart;
     },
 
     redrawSingleChart(chartId) {
       const chart = this.state.charts.find(c => c.id === chartId);
       const renderer = this.renderers.get(chartId);
       if (!chart || !renderer) return;
+      this.ensureChartDisplayDefaults(chart);
       const dsList = this.getChartDatasets(chart);
       renderer.setData(
         dsList,
         chart.view,
         chart.aspectRatio,
         this.state.syncXAxis ? this.state.syncedXRange : null,
-        { enabled: this.state.eolEnabled, value: this.state.eolValue }
+        { enabled: this.state.eolEnabled, value: this.state.eolValue },
+        {
+          axisTitlePreset: chart.axisTitlePreset,
+          axisTitles: chart.axisTitles,
+          style: chart.style,
+          legend: chart.legend,
+          typography: chart.typography
+        }
       );
     },
 
@@ -1476,10 +1844,106 @@
       d.y2MinInput.value = v.y2Min ?? '';
       d.y2MaxInput.value = v.y2Max ?? '';
 
+      this.ensureChartDisplayDefaults(chart);
       d.propChartTitleInput.value = chart.title;
       d.propAspectSelect.value = chart.aspectRatio;
+      d.propAxisPresetSelect.value = chart.axisTitlePreset;
+
+      const presetLabels = ChartRenderer.resolvePresetAxisLabels(v, chart.axisTitlePreset);
+      d.xTitleInput.value = chart.axisTitles.x || '';
+      d.xTitleInput.placeholder = presetLabels.xLabel || '자동 (프리셋 제목)';
+      d.y1TitleInput.value = chart.axisTitles.y1 || '';
+      d.y1TitleInput.placeholder = presetLabels.y1Label || '자동 (프리셋 제목)';
+      d.y2TitleInput.value = chart.axisTitles.y2 || '';
+      d.y2TitleInput.placeholder = presetLabels.y2Label || '자동 (프리셋 제목)';
+
+      const y1s = chart.style.y1;
+      d.y1LineStyleSelect.value = y1s.lineStyle;
+      d.y1LineWidthInput.value = y1s.lineWidth;
+      d.y1MarkerSelect.value = y1s.marker;
+      d.y1MarkerSizeInput.value = y1s.markerSize;
+
+      const y2s = chart.style.y2;
+      d.y2LineStyleSelect.value = y2s.lineStyle;
+      d.y2LineWidthInput.value = y2s.lineWidth;
+      d.y2MarkerSelect.value = y2s.marker;
+      d.y2MarkerSizeInput.value = y2s.markerSize;
+      d.y2ColorModeSelect.value = y2s.colorMode;
+      d.y2CustomColorInput.value = y2s.customColor || '#BE123C';
+      d.y2CustomColorInput.disabled = y2s.colorMode !== 'custom';
+
+      const leg = chart.legend;
+      d.legendVisibleCheck.checked = leg.visible !== false;
+      d.legendPositionSelect.value = leg.position || 'top';
+      d.legendFontSizeInput.value = leg.fontSize ?? 11.5;
+      d.legendShowY2PrefixCheck.checked = leg.showY2Prefix !== false;
+      const legendDisabled = leg.visible === false;
+      d.legendPositionSelect.disabled = legendDisabled;
+      d.legendFontSizeInput.disabled = legendDisabled;
+      d.legendShowY2PrefixCheck.disabled = legendDisabled;
 
       this.syncRightPanelCellList();
+      this.syncRightPanelLegendLabels();
+    },
+
+    syncRightPanelLegendLabels() {
+      const container = this.dom.propLegendLabelsList;
+      if (!container) return;
+      container.innerHTML = '';
+
+      const chart = this.getActiveChart();
+      const dsList = this.getChartDatasets(chart);
+      if (this.dom.btnResetLegendLabels) {
+        this.dom.btnResetLegendLabels.disabled = !chart || dsList.length === 0;
+      }
+
+      if (!chart || !dsList.length) {
+        container.innerHTML = '<div class="cell-empty-note" style="padding:6px 4px;">표시할 셀을 선택하면 범례 텍스트를 수정할 수 있습니다.</div>';
+        return;
+      }
+
+      this.ensureChartDisplayDefaults(chart);
+      const customLabels = chart.legend.customLabels || {};
+      const legendDisabled = chart.legend.visible === false;
+
+      const addLabelRow = (key, autoText, swatchColor, isRpt = false) => {
+        const row = document.createElement('div');
+        row.className = 'legend-label-row';
+
+        const sw = document.createElement('span');
+        sw.className = `legend-label-swatch${isRpt ? ' rpt' : ''}`;
+        if (!isRpt) sw.style.background = swatchColor;
+
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = customLabels[key] || '';
+        inp.placeholder = autoText;
+        inp.title = `범례 텍스트 (기본값: ${autoText})`;
+        inp.disabled = legendDisabled;
+        inp.addEventListener('input', () => {
+          chart.legend.customLabels[key] = inp.value;
+          this.redrawSingleChart(chart.id);
+        });
+
+        row.appendChild(sw);
+        row.appendChild(inp);
+        container.appendChild(row);
+      };
+
+      for (const ds of dsList) {
+        addLabelRow(ds.id, ds.displayName, ds.color, false);
+      }
+      if (chart.view.showRptOverlay) {
+        addLabelRow('__rpt', 'RPT Ref.', '#334155', true);
+      }
+      if (chart.view.y2Metric && chart.view.y2Metric !== 'none') {
+        const y2Style = chart.style?.y2 || DEFAULT_STYLE.y2;
+        const y2Color = (y2Style.colorMode === 'custom' && y2Style.customColor) ? y2Style.customColor : '#475569';
+        const customY2Axis = (chart.axisTitles?.y2 || '').trim();
+        const presetY2 = ChartRenderer.resolvePresetAxisLabels(chart.view, chart.axisTitlePreset).y2Label || 'Y2';
+        const autoY2 = `${chart.legend.showY2Prefix !== false ? 'Y2: ' : ''}${customY2Axis || presetY2}`;
+        addLabelRow('__y2', autoY2, y2Color, false);
+      }
     },
 
     syncRightPanelCellList() {

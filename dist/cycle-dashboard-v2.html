@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>원통형 전지 Cycle 평가 대시보드 (Level 1 · v2)</title>
-  <!-- Built by build.js | v2.0.0 | 2026-11-28T11:23:31.933Z | rulesHash=42eea376d724 -->
+  <!-- Built by build.js | v2.0.0 | 2026-11-29T06:58:46.142Z | rulesHash=761c52a4dcd8 -->
   <style>
     :root {
       --font-ui: 'Noto Sans KR', 'Roboto Condensed', 'Malgun Gothic', 'Segoe UI', sans-serif;
@@ -833,6 +833,163 @@
       font-weight: 600;
     }
 
+    .axis-group-box,
+    .style-subgroup {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .axis-group-label,
+    .style-subgroup-head {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .inline-row.between {
+      justify-content: space-between;
+    }
+
+    .inline-field {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .inline-field label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .inline-field input,
+    .inline-field select {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .inline-field.compact-num {
+      flex: 0 0 auto;
+    }
+
+    .inline-field.compact-num input[type="number"] {
+      width: 56px;
+      padding: 2px 5px;
+      text-align: right;
+    }
+
+    .inline-unit {
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .right-panel .panel-body {
+      padding: 8px;
+    }
+
+    .right-panel .ctrl-section-head {
+      padding: 5px 9px;
+    }
+
+    .right-panel .ctrl-section-body {
+      padding: 7px 8px;
+      gap: 6px;
+    }
+
+    .right-panel input[type="text"],
+    .right-panel input[type="number"],
+    .right-panel select {
+      height: 25px;
+      padding: 2px 7px;
+      font-size: 11.5px;
+      line-height: 1.25;
+    }
+
+    .right-panel .checkbox-row {
+      font-size: 11.5px;
+      gap: 6px;
+    }
+
+    .y2-color-picker {
+      width: 34px;
+      height: 25px;
+      padding: 2px;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      background: #FFFFFF;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .y2-color-picker:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .legend-labels-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .legend-labels-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    .legend-label-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .legend-label-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+    }
+
+    .legend-label-swatch.rpt {
+      background: #FFFFFF !important;
+      border: 1.8px solid #334155;
+      transform: rotate(45deg) scale(0.85);
+    }
+
+    .legend-label-row input[type="text"] {
+      flex: 1;
+      min-width: 0;
+    }
+
     /* Center Multi-Chart Stage */
     .charts-viewport {
       flex: 1;
@@ -924,6 +1081,8 @@
       justify-content: space-between;
       gap: 8px;
       flex-shrink: 0;
+      position: relative;
+      z-index: 20;
     }
 
     .multi-chart-card.active-chart .chart-card-head {
@@ -965,6 +1124,114 @@
       border-radius: 5px;
       background: #FFFFFF;
       color: var(--primary);
+    }
+
+    /* Header Typography Popover (Aa) */
+    .font-popover-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .btn-font-toggle {
+      height: 26px;
+      padding: 0 7px;
+      font-size: 11.5px;
+      font-weight: 800;
+      font-family: var(--font-num);
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: #FFFFFF;
+      color: var(--primary);
+    }
+
+    .btn-font-toggle.active {
+      background: #EFF6FF;
+      border-color: #93C5FD;
+      color: #1D4ED8;
+    }
+
+    .font-popover {
+      position: absolute;
+      top: calc(100% + 5px);
+      right: 0;
+      width: 214px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      box-shadow: var(--shadow-md);
+      padding: 8px 10px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 60;
+    }
+
+    .font-popover.open {
+      display: flex;
+    }
+
+    .font-popover-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .font-popover-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .font-step-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+    }
+
+    .font-step-btn {
+      border: none !important;
+      border-radius: 0 !important;
+      background: transparent;
+      padding: 2px 6px !important;
+      height: 22px;
+      font-size: 10px;
+      color: var(--primary);
+    }
+
+    .font-step-btn:hover:not(:disabled) {
+      background: #E2E8F0 !important;
+    }
+
+    .font-step-val {
+      min-width: 38px;
+      text-align: center;
+      font-family: var(--font-num);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-primary);
+      background: #FFFFFF;
+      line-height: 22px;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    .font-popover-foot {
+      display: flex;
+      justify-content: flex-end;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border);
     }
 
     .chart-canvas-area {
@@ -1359,6 +1626,59 @@
       flex: 1;
       min-height: 0;
       background: var(--bg-chrome);
+    }
+
+    .hitl-display-name-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hitl-display-name-bar label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+
+    .hitl-display-name-bar input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      font-weight: 600;
+    }
+
+    .hitl-file-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-num);
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hitl-axis-preset-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hitl-axis-preset-group label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .hitl-axis-preset-group select {
+      width: auto !important;
+      min-width: 112px;
     }
 
     .hitl-grid {
@@ -1931,8 +2251,8 @@
 
         <!-- 2-Tab Selector -->
         <div class="panel-tabs" id="propTabs">
-          <button type="button" data-tab="metrics" class="active">지표·셀</button>
-          <button type="button" data-tab="axes">축·범위</button>
+          <button type="button" data-tab="metrics" class="active">지표/데이터 설정</button>
+          <button type="button" data-tab="axes">차트/축 표시 설정</button>
         </div>
 
         <div class="panel-body">
@@ -2039,74 +2359,221 @@
             </section>
           </div>
 
-          <!-- Tab 2: Axes & Display -->
-          <div id="propTabAxes" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <!-- Tab 2: Chart & Axis Display Settings -->
+          <div id="propTabAxes" class="hidden" style="display:flex; flex-direction:column; gap:7px;">
+            <section class="ctrl-section sec-slate">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">① 차트 기본</span>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="inline-row">
+                  <div class="inline-field">
+                    <label for="propChartTitleInput">제목</label>
+                    <input id="propChartTitleInput" type="text" placeholder="그래프 제목" />
+                  </div>
+                </div>
+                <div class="inline-row">
+                  <div class="inline-field">
+                    <label for="propAspectSelect">비율</label>
+                    <select id="propAspectSelect">
+                      <option value="4:3">4:3 (기본)</option>
+                      <option value="1:1">1:1 정사각형</option>
+                      <option value="16:9">16:9 와이드</option>
+                      <option value="free">자유 비율</option>
+                    </select>
+                  </div>
+                  <div class="inline-field">
+                    <label for="propAxisPresetSelect">프리셋</label>
+                    <select id="propAxisPresetSelect">
+                      <option value="en_short">영문 축약형</option>
+                      <option value="en_full">영문 표준형</option>
+                      <option value="ko">한글형</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <section class="ctrl-section sec-navy">
               <div class="ctrl-section-head">
-                <span class="ctrl-section-head-title">X축 구간 필터</span>
-              </div>
-              <div class="ctrl-section-body">
-                <div class="field-grid-2">
-                  <div class="field-row">
-                    <label for="xMinInput">Min Cycle</label>
-                    <input id="xMinInput" type="number" placeholder="자동" />
-                  </div>
-                  <div class="field-row">
-                    <label for="xMaxInput">Max Cycle</label>
-                    <input id="xMaxInput" type="number" placeholder="자동" />
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section class="ctrl-section sec-slate">
-              <div class="ctrl-section-head">
-                <span class="ctrl-section-head-title">Y1 / Y2 축 범위 조정</span>
+                <span class="ctrl-section-head-title">② X·Y1·Y2 축 제목·범위</span>
                 <div class="ctrl-section-head-actions">
-                  <button id="btnResetAxes" type="button" class="btn-xs">축 초기화</button>
+                  <button id="btnResetAxes" type="button" class="btn-xs">축·제목 초기화</button>
                 </div>
               </div>
               <div class="ctrl-section-body">
-                <div class="field-grid-2">
-                  <div class="field-row">
-                    <label for="y1MinInput">Y1 Min</label>
-                    <input id="y1MinInput" type="number" step="any" placeholder="자동" />
-                  </div>
-                  <div class="field-row">
-                    <label for="y1MaxInput">Y1 Max</label>
-                    <input id="y1MaxInput" type="number" step="any" placeholder="자동" />
+                <div class="axis-group-box">
+                  <div class="axis-group-label">X축 (Cycle)</div>
+                  <input id="xTitleInput" type="text" placeholder="자동 (프리셋 제목)" />
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="xMinInput">Min</label>
+                      <input id="xMinInput" type="number" placeholder="자동" />
+                    </div>
+                    <div class="inline-field">
+                      <label for="xMaxInput">Max</label>
+                      <input id="xMaxInput" type="number" placeholder="자동" />
+                    </div>
                   </div>
                 </div>
-                <div class="field-grid-2">
-                  <div class="field-row">
-                    <label for="y2MinInput">Y2 Min</label>
-                    <input id="y2MinInput" type="number" step="any" placeholder="자동" />
+
+                <div class="axis-group-box">
+                  <div class="axis-group-label">Y1축 (좌측)</div>
+                  <input id="y1TitleInput" type="text" placeholder="자동 (프리셋 제목)" />
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y1MinInput">Min</label>
+                      <input id="y1MinInput" type="number" step="any" placeholder="자동" />
+                    </div>
+                    <div class="inline-field">
+                      <label for="y1MaxInput">Max</label>
+                      <input id="y1MaxInput" type="number" step="any" placeholder="자동" />
+                    </div>
                   </div>
-                  <div class="field-row">
-                    <label for="y2MaxInput">Y2 Max</label>
-                    <input id="y2MaxInput" type="number" step="any" placeholder="자동" />
+                </div>
+
+                <div class="axis-group-box">
+                  <div class="axis-group-label">Y2축 (우측)</div>
+                  <input id="y2TitleInput" type="text" placeholder="자동 (프리셋 제목)" />
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y2MinInput">Min</label>
+                      <input id="y2MinInput" type="number" step="any" placeholder="자동" />
+                    </div>
+                    <div class="inline-field">
+                      <label for="y2MaxInput">Max</label>
+                      <input id="y2MaxInput" type="number" step="any" placeholder="자동" />
+                    </div>
                   </div>
                 </div>
               </div>
             </section>
 
-            <section class="ctrl-section sec-slate">
+            <section class="ctrl-section sec-y1">
               <div class="ctrl-section-head">
-                <span class="ctrl-section-head-title">차트 표시 설정</span>
+                <span class="ctrl-section-head-title">③ 선 · 마커 · 색상 스타일</span>
               </div>
               <div class="ctrl-section-body">
-                <div class="field-row">
-                  <label for="propChartTitleInput">차트 제목</label>
-                  <input id="propChartTitleInput" type="text" placeholder="그래프 제목" />
+                <div class="style-subgroup">
+                  <div class="style-subgroup-head">Y1 스타일 (좌측 축)</div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y1LineStyleSelect">선</label>
+                      <select id="y1LineStyleSelect">
+                        <option value="solid">실선</option>
+                        <option value="dashed">파선</option>
+                        <option value="dotted">점선</option>
+                        <option value="none">선 없음</option>
+                      </select>
+                    </div>
+                    <div class="inline-field compact-num">
+                      <label for="y1LineWidthInput">두께</label>
+                      <input id="y1LineWidthInput" type="number" min="1" max="3" step="0.2" value="2.0" />
+                    </div>
+                  </div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y1MarkerSelect">마커</label>
+                      <select id="y1MarkerSelect">
+                        <option value="none">없음</option>
+                        <option value="circle">원 (●)</option>
+                        <option value="square">사각 (■)</option>
+                        <option value="diamond">다이아몬드 (◆)</option>
+                      </select>
+                    </div>
+                    <div class="inline-field compact-num">
+                      <label for="y1MarkerSizeInput">크기</label>
+                      <input id="y1MarkerSizeInput" type="number" min="2" max="6" step="0.5" value="3.5" />
+                    </div>
+                  </div>
                 </div>
-                <div class="field-row">
-                  <label for="propAspectSelect">Plot 영역 비율</label>
-                  <select id="propAspectSelect">
-                    <option value="4:3">4:3 (기본)</option>
-                    <option value="1:1">1:1 정사각형</option>
-                    <option value="16:9">16:9 와이드</option>
-                    <option value="free">자유 비율</option>
-                  </select>
+
+                <div class="style-subgroup">
+                  <div class="style-subgroup-head">Y2 스타일 (우측 축)</div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y2LineStyleSelect">선</label>
+                      <select id="y2LineStyleSelect">
+                        <option value="solid">실선</option>
+                        <option value="dashed" selected>파선</option>
+                        <option value="dotted">점선</option>
+                        <option value="none">선 없음</option>
+                      </select>
+                    </div>
+                    <div class="inline-field compact-num">
+                      <label for="y2LineWidthInput">두께</label>
+                      <input id="y2LineWidthInput" type="number" min="1" max="3" step="0.2" value="1.6" />
+                    </div>
+                  </div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y2MarkerSelect">마커</label>
+                      <select id="y2MarkerSelect">
+                        <option value="none">없음</option>
+                        <option value="circle" selected>원 (●)</option>
+                        <option value="square">사각 (■)</option>
+                        <option value="diamond">다이아몬드 (◆)</option>
+                      </select>
+                    </div>
+                    <div class="inline-field compact-num">
+                      <label for="y2MarkerSizeInput">크기</label>
+                      <input id="y2MarkerSizeInput" type="number" min="2" max="6" step="0.5" value="3.5" />
+                    </div>
+                  </div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y2ColorModeSelect">색상</label>
+                      <select id="y2ColorModeSelect">
+                        <option value="cell">셀 색상 따름</option>
+                        <option value="custom">Y2 전용 색상</option>
+                      </select>
+                    </div>
+                    <input id="y2CustomColorInput" type="color" value="#BE123C" class="y2-color-picker" title="Y2 전용 색상 선택" />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="ctrl-section sec-y2">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">④ 범례(Legend) 설정</span>
+                <div class="ctrl-section-head-actions">
+                  <button id="btnResetLegendLabels" type="button" class="btn-xs">텍스트 초기화</button>
+                </div>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="inline-row between">
+                  <label class="checkbox-row">
+                    <input id="legendVisibleCheck" type="checkbox" checked />
+                    <span>범례 표시</span>
+                  </label>
+                  <div class="inline-field compact-num">
+                    <label for="legendFontSizeInput">글자</label>
+                    <input id="legendFontSizeInput" type="number" min="9" max="14" step="0.5" value="11.5" />
+                    <span class="inline-unit">px</span>
+                  </div>
+                </div>
+                <div class="inline-row">
+                  <div class="inline-field">
+                    <label for="legendPositionSelect">위치</label>
+                    <select id="legendPositionSelect">
+                      <option value="top">차트 상단(외부)</option>
+                      <option value="inside-tr">플롯 내부 우상</option>
+                      <option value="inside-tl">플롯 내부 좌상</option>
+                      <option value="inside-br">플롯 내부 우하</option>
+                      <option value="inside-bl">플롯 내부 좌하</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="checkbox-row">
+                  <input id="legendShowY2PrefixCheck" type="checkbox" checked />
+                  <span>Y2 접두어(Y2:) 표시</span>
+                </label>
+                <div class="legend-labels-box">
+                  <div class="axis-group-label">범례 텍스트 (비워두면 자동)</div>
+                  <div id="propLegendLabelsList" class="legend-labels-list">
+                    <div class="cell-empty-note" style="padding:6px 4px;">표시할 셀을 선택하면 범례 텍스트를 수정할 수 있습니다.</div>
+                  </div>
                 </div>
               </div>
             </section>
@@ -2139,6 +2606,11 @@
       </div>
 
       <div class="modal-body">
+        <div class="hitl-display-name-bar">
+          <label for="hitlDisplayNameInput">셀 표시명 (범례명)</label>
+          <input id="hitlDisplayNameInput" type="text" placeholder="보고서/범례에 표시될 짧은 이름 (예: Cell #1)" />
+          <span id="hitlOriginalFileHint" class="hitl-file-hint"></span>
+        </div>
         <div class="hitl-grid">
           <!-- Card 1: Main Cycle -->
           <div class="pattern-card">
@@ -2170,6 +2642,14 @@
               <span>이 패턴 구조 저장 (StepNo·전류 독립형)</span>
             </label>
             <input id="txtTemplateName" type="text" placeholder="템플릿 이름 (예: 3단 Step + 100cyc RPT)" disabled />
+          </div>
+          <div class="hitl-axis-preset-group">
+            <label for="hitlAxisPresetSelect">기본 축 제목 스타일</label>
+            <select id="hitlAxisPresetSelect">
+              <option value="en_short">영문 축약형</option>
+              <option value="en_full">영문 표준형</option>
+              <option value="ko">한글형</option>
+            </select>
           </div>
           <div class="modal-btn-group">
             <button id="btnHitlCancel" type="button">취소</button>
@@ -2212,7 +2692,7 @@
   <div id="toastStack" class="toast-stack"></div>
   <script>
     /* === Build Metadata === */
-    window.CYCLE_BUILD_INFO = {"version":"2.0.0","builtAt":"2026-11-28T11:23:31.933Z","rulesHash":"42eea376d724"};
+    window.CYCLE_BUILD_INFO = {"version":"2.0.0","builtAt":"2026-11-29T06:58:46.142Z","rulesHash":"761c52a4dcd8"};
 
     /* === src/rules/parser-schemas.js === */
     ((global) => {
@@ -2419,6 +2899,112 @@
         schemaVersion: '2.0',
         palette: ['#1E3A5F', '#0D9488', '#D97706', '#BE123C', '#475569', '#4338CA'],
         defaultAspectRatio: '4:3',
+        defaultAxisTitlePreset: 'en_short',
+
+        AXIS_TITLE_PRESETS: {
+          en_short: {
+            label: '영문 축약형',
+            x: {
+              totalCycle: 'Cycle Number (N)',
+              curCycle: 'CurCycle (N)'
+            },
+            y1: {
+              retention_init_capacity: 'Capacity Retention (% vs. Initial)',
+              retention_init_energy: 'Energy Retention (% vs. Initial)',
+              retention_spec_capacity: 'Capacity Retention (% vs. Spec.)',
+              retention_spec_energy: 'Energy Retention (% vs. Spec.)',
+              capacity: 'Capacity (Ah)',
+              energy: 'Energy (Wh)'
+            },
+            y2: {
+              none: '',
+              dcir: 'DCIR (mΩ)',
+              dcir_growth: 'DCIR Growth (%)',
+              chg_end_temp: 'Chg. End Temp. (℃)',
+              chg_max_temp: 'Chg. Max Temp. (℃)',
+              dchg_end_temp: 'Dchg. End Temp. (℃)',
+              dchg_max_temp: 'Dchg. Max Temp. (℃)'
+            }
+          },
+          en_full: {
+            label: '영문 표준형',
+            x: {
+              totalCycle: 'Cycle Number (TotalCycle)',
+              curCycle: 'Cycle (CurCycle)'
+            },
+            y1: {
+              retention_init_capacity: '{basis} Capacity Retention vs Initial (%)',
+              retention_init_energy: '{basis} Energy Retention vs Initial (%)',
+              retention_spec_capacity: '{basis} Capacity Retention vs Spec. (%)',
+              retention_spec_energy: '{basis} Energy Retention vs Spec. (%)',
+              capacity: '{basis} Capacity (Ah)',
+              energy: '{basis} Energy (Wh)'
+            },
+            y2: {
+              none: '',
+              dcir: 'DCIR (mΩ)',
+              dcir_growth: 'DCIR Growth (%)',
+              chg_end_temp: 'Charge End Temp. (℃)',
+              chg_max_temp: 'Charge Max Temp. (℃)',
+              dchg_end_temp: 'Discharge End Temp. (℃)',
+              dchg_max_temp: 'Discharge Max Temp. (℃)'
+            }
+          },
+          ko: {
+            label: '한글형',
+            x: {
+              totalCycle: '사이클 수 (Cycle)',
+              curCycle: '현재 사이클 (CurCycle)'
+            },
+            y1: {
+              retention_init_capacity: '{basisKo} 용량 유지율 (%)',
+              retention_init_energy: '{basisKo} 에너지 유지율 (%)',
+              retention_spec_capacity: '{basisKo} 용량 유지율 (% vs Spec)',
+              retention_spec_energy: '{basisKo} 에너지 유지율 (% vs Spec)',
+              capacity: '{basisKo} 용량 (Ah)',
+              energy: '{basisKo} 에너지 (Wh)'
+            },
+            y2: {
+              none: '',
+              dcir: 'DCIR (mΩ)',
+              dcir_growth: 'DCIR 증가율 (%)',
+              chg_end_temp: '충전 종료 온도 (℃)',
+              chg_max_temp: '충전 최고 온도 (℃)',
+              dchg_end_temp: '방전 종료 온도 (℃)',
+              dchg_max_temp: '방전 최고 온도 (℃)'
+            }
+          }
+        },
+
+        DEFAULT_CHART_STYLE: {
+          y1: {
+            lineStyle: 'solid',
+            lineWidth: 2.0,
+            marker: 'none',
+            markerSize: 3.5
+          },
+          y2: {
+            lineStyle: 'dashed',
+            lineWidth: 1.6,
+            marker: 'circle',
+            markerSize: 3.5,
+            colorMode: 'cell',
+            customColor: '#BE123C'
+          }
+        },
+
+        DEFAULT_LEGEND_CONFIG: {
+          visible: true,
+          position: 'top',
+          fontSize: 11.5,
+          showY2Prefix: true,
+          customLabels: {}
+        },
+
+        DEFAULT_TYPOGRAPHY: {
+          axisTitleSize: 12.5,
+          axisTickSize: 11.5
+        },
 
         aspectRatioMap: {
           '1:1': 1,
@@ -3694,7 +4280,52 @@
 
       const RULES = global.CYCLE_RULES || {};
       const CHART_PRESETS = RULES.chartPresets || {};
+      const DEFAULT_STYLE = CHART_PRESETS.DEFAULT_CHART_STYLE || {
+        y1: { lineStyle: 'solid', lineWidth: 2.0, marker: 'none', markerSize: 3.5 },
+        y2: { lineStyle: 'dashed', lineWidth: 1.6, marker: 'circle', markerSize: 3.5, colorMode: 'cell', customColor: '#BE123C' }
+      };
+      const DEFAULT_LEGEND = CHART_PRESETS.DEFAULT_LEGEND_CONFIG || {
+        visible: true,
+        position: 'top',
+        fontSize: 11.5,
+        showY2Prefix: true,
+        customLabels: {}
+      };
+      const DEFAULT_TYPOGRAPHY = CHART_PRESETS.DEFAULT_TYPOGRAPHY || {
+        axisTitleSize: 12.5,
+        axisTickSize: 11.5
+      };
       const { DataUtils, CycleAggregator } = global.CycleDashboard || {};
+
+      function normalizeDisplayConfig(raw) {
+        const src = raw || {};
+        const y1Src = src.style?.y1 || {};
+        const y2Src = src.style?.y2 || {};
+        const legSrc = src.legend || {};
+        const titlesSrc = src.axisTitles || {};
+        const typoSrc = src.typography || {};
+        return {
+          axisTitlePreset: src.axisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
+          axisTitles: {
+            x: typeof titlesSrc.x === 'string' ? titlesSrc.x : '',
+            y1: typeof titlesSrc.y1 === 'string' ? titlesSrc.y1 : '',
+            y2: typeof titlesSrc.y2 === 'string' ? titlesSrc.y2 : ''
+          },
+          style: {
+            y1: { ...DEFAULT_STYLE.y1, ...y1Src },
+            y2: { ...DEFAULT_STYLE.y2, ...y2Src }
+          },
+          legend: {
+            ...DEFAULT_LEGEND,
+            ...legSrc,
+            customLabels: { ...(legSrc.customLabels || {}) }
+          },
+          typography: {
+            ...DEFAULT_TYPOGRAPHY,
+            ...typoSrc
+          }
+        };
+      }
 
       class ChartRenderer {
         constructor(canvas, tooltipEl, onZoomChange) {
@@ -3711,6 +4342,7 @@
             zoomOverride: null,
             syncedXRange: null,
             eolConfig: { enabled: false, value: 80 },
+            displayConfig: normalizeDisplayConfig(null),
             lastLayout: null,
             lastRenderedSeries: []
           };
@@ -3736,12 +4368,15 @@
           window.removeEventListener('mouseup', this._boundMouseUp);
         }
 
-        setData(datasets, view, aspectRatio, syncedXRange = null, eolConfig = null) {
+        setData(datasets, view, aspectRatio, syncedXRange = null, eolConfig = null, displayConfig = null) {
           this.state.datasets = datasets;
           this.state.view = view;
           this.state.aspectRatio = aspectRatio || CHART_PRESETS.defaultAspectRatio || '4:3';
           this.state.syncedXRange = syncedXRange;
           this.state.eolConfig = eolConfig || { enabled: false, value: 80 };
+          if (displayConfig !== null) {
+            this.state.displayConfig = normalizeDisplayConfig(displayConfig);
+          }
           this.render();
         }
 
@@ -3750,36 +4385,190 @@
           this.render();
         }
 
-        getAxisLabels(view) {
-          const xLabel = view.xAxis === 'curCycle' ? 'Cycle (CurCycle)' : 'Cycle Number (TotalCycle)';
-          const basisKo = view.y1Basis === 'charge' ? 'Charge' : 'Discharge';
-          const unitKo = view.y1Unit === 'energy' ? 'Energy' : 'Capacity';
-          let y1Label = '';
-          if (view.y1Metric === 'retention_init') y1Label = `${basisKo} ${unitKo} Retention vs Initial (%)`;
-          else if (view.y1Metric === 'retention_spec') y1Label = `${basisKo} ${unitKo} Retention vs Spec. (%)`;
-          else if (view.y1Metric === 'energy') y1Label = `${basisKo} Energy (Wh)`;
-          else y1Label = `${basisKo} Capacity (Ah)`;
+        static resolvePresetAxisLabels(view, presetKey = null) {
+          const presets = CHART_PRESETS.AXIS_TITLE_PRESETS || {};
+          const key = (presetKey && presets[presetKey])
+            ? presetKey
+            : (CHART_PRESETS.defaultAxisTitlePreset || 'en_short');
+          const p = presets[key];
+          const basisEn = view.y1Basis === 'charge' ? 'Charge' : 'Discharge';
+          const basisKo = view.y1Basis === 'charge' ? '충전' : '방전';
+          const unitKey = view.y1Unit === 'energy' ? 'energy' : 'capacity';
 
-          const y2Map = CHART_PRESETS.y2AxisLabels || {
-            none: '',
-            dcir: 'DCIR (mΩ)',
-            dcir_growth: 'DCIR Growth (%)',
-            chg_end_temp: 'Charge End Temp. (℃)',
-            chg_max_temp: 'Charge Max Temp. (℃)',
-            dchg_end_temp: 'Discharge End Temp. (℃)',
-            dchg_max_temp: 'Discharge Max Temp. (℃)'
-          };
+          if (p) {
+            const xLabel = p.x?.[view.xAxis === 'curCycle' ? 'curCycle' : 'totalCycle'] || '';
+            let y1Key = view.y1Metric;
+            if (view.y1Metric === 'retention_init') y1Key = `retention_init_${unitKey}`;
+            else if (view.y1Metric === 'retention_spec') y1Key = `retention_spec_${unitKey}`;
+            const y1Tpl = p.y1?.[y1Key] || '';
+            const y1Label = y1Tpl
+              .replace(/\{basis\}/g, basisEn)
+              .replace(/\{basisKo\}/g, basisKo);
+            const y2Label = p.y2?.[view.y2Metric] || '';
+            return { xLabel, y1Label, y2Label };
+          }
+
+          const xLabel = view.xAxis === 'curCycle' ? 'Cycle (CurCycle)' : 'Cycle Number (TotalCycle)';
+          const unitEn = unitKey === 'energy' ? 'Energy' : 'Capacity';
+          let y1Label = '';
+          if (view.y1Metric === 'retention_init') y1Label = `${basisEn} ${unitEn} Retention vs Initial (%)`;
+          else if (view.y1Metric === 'retention_spec') y1Label = `${basisEn} ${unitEn} Retention vs Spec. (%)`;
+          else if (view.y1Metric === 'energy') y1Label = `${basisEn} Energy (Wh)`;
+          else y1Label = `${basisEn} Capacity (Ah)`;
+          const y2Map = CHART_PRESETS.y2AxisLabels || {};
           return { xLabel, y1Label, y2Label: y2Map[view.y2Metric] || '' };
         }
 
-        computePlotBox(totalW, totalH, aspectRatio, hasY2, legendRows) {
+        getAxisLabels(view, displayConfig = null) {
+          const cfg = displayConfig || this.state.displayConfig;
+          const presetLabels = ChartRenderer.resolvePresetAxisLabels(view, cfg?.axisTitlePreset);
+          const custom = cfg?.axisTitles || {};
+          return {
+            xLabel: (custom.x && custom.x.trim()) ? custom.x.trim() : presetLabels.xLabel,
+            y1Label: (custom.y1 && custom.y1.trim()) ? custom.y1.trim() : presetLabels.y1Label,
+            y2Label: (custom.y2 && custom.y2.trim()) ? custom.y2.trim() : presetLabels.y2Label
+          };
+        }
+
+        _getLineDash(lineStyle) {
+          if (lineStyle === 'none') return null;
+          if (lineStyle === 'dashed') return [6, 4];
+          if (lineStyle === 'dotted') return [2, 3];
+          return [];
+        }
+
+        _drawMarker(ctx, shape, x, y, size, fillColor, strokeColor = '#FFFFFF', strokeWidth = 1.2) {
+          if (!shape || shape === 'none') return;
+          const r = Math.max(1.5, Number(size) || 3.5);
+          ctx.beginPath();
+          if (shape === 'square') {
+            ctx.rect(x - r, y - r, r * 2, r * 2);
+          } else if (shape === 'diamond') {
+            const dr = r * 1.18;
+            ctx.moveTo(x, y - dr);
+            ctx.lineTo(x + dr, y);
+            ctx.lineTo(x, y + dr);
+            ctx.lineTo(x - dr, y);
+            ctx.closePath();
+          } else {
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+          }
+          ctx.fillStyle = fillColor;
+          ctx.fill();
+          if (strokeColor && strokeWidth > 0) {
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = strokeWidth;
+            ctx.stroke();
+          }
+        }
+
+        _drawLegendSwatch(ctx, it, x, cy) {
+          ctx.save();
+          ctx.strokeStyle = it.color;
+          ctx.fillStyle = it.color;
+          if (it.kind === 'rpt') {
+            this._drawMarker(ctx, 'diamond', x + 8, cy, 4, '#FFFFFF', it.color, 1.8);
+            ctx.restore();
+            return;
+          }
+
+          const dash = this._getLineDash(it.lineStyle || (it.kind === 'y2' ? 'dashed' : 'solid'));
+          if (dash !== null) {
+            ctx.lineWidth = Math.min(2.6, Math.max(1.2, Number(it.lineWidth) || 2));
+            ctx.setLineDash(dash);
+            ctx.beginPath();
+            ctx.moveTo(x, cy);
+            ctx.lineTo(x + 16, cy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          if (it.marker && it.marker !== 'none') {
+            const mSize = Math.min(4.2, Math.max(2.2, (Number(it.markerSize) || 3.5) * 0.85));
+            this._drawMarker(ctx, it.marker, x + 8, cy, mSize, it.color, '#FFFFFF', 0.9);
+          }
+          ctx.restore();
+        }
+
+        computeAutoXBounds(xMax, viewXMin, viewXMax) {
+          const autoMin = 0;
+          const safeMax = (Number.isFinite(xMax) && xMax > 0) ? xMax : 100;
+          const autoMax = Math.max(100, Math.ceil(safeMax / 100) * 100);
+          const min = (viewXMin !== null && viewXMin !== undefined) ? viewXMin : autoMin;
+          let max = (viewXMax !== null && viewXMax !== undefined) ? viewXMax : autoMax;
+          if (min >= max) max = min + 100;
+          const ticks = DataUtils.niceScale(min, max, 6).ticks.filter(t => t >= min - 1e-9 && t <= max + 1e-9);
+          return { min, max, ticks };
+        }
+
+        computeAutoY1Bounds(y1Max, view) {
+          const autoMin = 0;
+          const safeMax = (Number.isFinite(y1Max) && y1Max > 0) ? y1Max : 100;
+          const rawTop = safeMax * 1.10;
+          const isRetention = view?.y1Metric === 'retention_init' || view?.y1Metric === 'retention_spec';
+          const snap = isRetention
+            ? (rawTop > 150 ? 10 : 5)
+            : (rawTop < 25 ? 0.5 : (rawTop < 50 ? 1 : (rawTop < 150 ? 5 : 10)));
+          const autoMax = Number((Math.ceil(rawTop / snap - 1e-9) * snap).toFixed(6));
+
+          const min = (view?.y1Min !== null && view?.y1Min !== undefined) ? view.y1Min : autoMin;
+          let max = (view?.y1Max !== null && view?.y1Max !== undefined) ? view.y1Max : autoMax;
+          if (min >= max) max = min + snap;
+          const ticks = DataUtils.niceScale(min, max, 6).ticks.filter(t => t >= min - 1e-9 && t <= max + 1e-9);
+          return { min, max, ticks };
+        }
+
+        computeAutoY2Bounds(y2Min, y2Max, view) {
+          const dMin = Number.isFinite(y2Min) ? y2Min : 0;
+          const dMax = Number.isFinite(y2Max) ? y2Max : 10;
+          const span = Math.max(dMax - dMin, Math.abs(dMax) * 0.1, 1);
+
+          const hasMin = view?.y2Min !== null && view?.y2Min !== undefined;
+          const hasMax = view?.y2Max !== null && view?.y2Max !== undefined;
+
+          if (hasMin && hasMax) {
+            let min = view.y2Min;
+            let max = view.y2Max;
+            if (min >= max) max = min + 1;
+            const ticks = DataUtils.niceScale(min, max, 6).ticks.filter(t => t >= min - 1e-9 && t <= max + 1e-9);
+            return { min, max, ticks };
+          }
+
+          let autoMin;
+          if (hasMin) {
+            autoMin = view.y2Min;
+          } else {
+            const minCandidate = dMin >= 0 ? Math.max(0, dMin - span * 0.25) : (dMin - span * 0.25);
+            const baseScale = DataUtils.niceScale(minCandidate, dMax, 5);
+            autoMin = dMin >= 0 ? Math.max(0, baseScale.min) : baseScale.min;
+          }
+
+          let autoMax;
+          if (hasMax) {
+            autoMax = view.y2Max;
+          } else {
+            const neededSpan = Math.max(2 * (dMax - autoMin), span * 2, 1e-3);
+            const targetTop = autoMin + neededSpan;
+            const topScale = DataUtils.niceScale(autoMin, targetTop, 6);
+            autoMax = topScale.max;
+          }
+
+          if (autoMin >= autoMax) autoMax = autoMin + 1;
+          const ticks = DataUtils.niceScale(autoMin, autoMax, 6).ticks.filter(t => t >= autoMin - 1e-9 && t <= autoMax + 1e-9);
+          return { min: autoMin, max: autoMax, ticks };
+        }
+
+        computePlotBox(totalW, totalH, aspectRatio, hasY2, legendRows, legendConfig = null, typography = null) {
           const compact = totalW < 520 || totalH < 340;
           const outerPadX = compact ? 10 : 18;
           const outerPadY = compact ? 8 : 14;
-          const padLeft = (compact ? 58 : 70) + outerPadX;
-          const padRight = (hasY2 ? (compact ? 58 : 70) : 20) + outerPadX;
-          const padTop = (compact ? 16 : 20) + legendRows * 19 + outerPadY;
-          const padBottom = (compact ? 44 : 52) + outerPadY;
+          const titleExtra = Math.max(0, ((typography?.axisTitleSize || 12.5) - 12.5) * 1.4);
+          const tickExtra = Math.max(0, ((typography?.axisTickSize || 11.5) - 11.5) * 1.2);
+          const padLeft = Math.ceil((compact ? 58 : 70) + outerPadX + titleExtra + tickExtra);
+          const padRight = Math.ceil((hasY2 ? ((compact ? 58 : 70) + titleExtra + tickExtra) : 20) + outerPadX);
+          const reserveTopLegend = (!legendConfig || (legendConfig.visible !== false && legendConfig.position === 'top')) ? legendRows : 0;
+          const topLegendSpace = reserveTopLegend > 0 ? reserveTopLegend * Math.max(18, ((legendConfig?.fontSize || 11.5) + 7)) : 0;
+          const padTop = (compact ? 14 : 18) + topLegendSpace + outerPadY;
+          const padBottom = Math.ceil((compact ? 44 : 52) + outerPadY + titleExtra + tickExtra);
 
           const availW = Math.max(100, totalW - padLeft - padRight);
           const availH = Math.max(100, totalH - padTop - padBottom);
@@ -3853,21 +4642,55 @@
           const hasY2 = view.y2Metric !== 'none' && renderedSeries.some(s => s.y2Points.length > 0);
           const hasRptMarkers = view.showRptOverlay && renderedSeries.some(s => s.y1RptPoints.length > 0);
 
+          const dispCfg = this.state.displayConfig || normalizeDisplayConfig(null);
+          const y1Style = dispCfg.style.y1;
+          const y2Style = dispCfg.style.y2;
+          const legendCfg = dispCfg.legend;
+          const typoCfg = dispCfg.typography || DEFAULT_TYPOGRAPHY;
+          const legendFontSize = Math.min(14, Math.max(9, Number(legendCfg.fontSize) || 11.5));
+          const axisTitleSize = Math.min(18, Math.max(9, Number(typoCfg.axisTitleSize) || 12.5));
+          const axisTickSize = Math.min(16, Math.max(8, Number(typoCfg.axisTickSize) || 11.5));
+          const customLegendLabels = legendCfg.customLabels || {};
+          const { xLabel, y1Label, y2Label } = this.getAxisLabels(view, dispCfg);
+          const y2CustomAxisColor = (y2Style.colorMode === 'custom' && y2Style.customColor) ? y2Style.customColor : null;
+
           const legendItems = [];
           for (const s of renderedSeries) {
-            legendItems.push({ label: s.dataset.displayName, color: s.dataset.color, kind: 'y1' });
+            const customName = typeof customLegendLabels[s.dataset.id] === 'string'
+              ? customLegendLabels[s.dataset.id].trim()
+              : '';
+            legendItems.push({
+              label: customName || s.dataset.displayName,
+              color: s.dataset.color,
+              kind: 'y1',
+              lineStyle: y1Style.lineStyle,
+              lineWidth: y1Style.lineWidth,
+              marker: y1Style.marker,
+              markerSize: y1Style.markerSize
+            });
           }
           if (hasRptMarkers) {
-            legendItems.push({ label: 'RPT Ref.', color: '#334155', kind: 'rpt' });
+            const customRpt = typeof customLegendLabels.__rpt === 'string' ? customLegendLabels.__rpt.trim() : '';
+            legendItems.push({ label: customRpt || 'RPT Ref.', color: '#334155', kind: 'rpt' });
           }
           if (hasY2) {
-            const { y2Label } = this.getAxisLabels(view);
-            legendItems.push({ label: `Y2: ${y2Label}`, color: '#475569', kind: 'y2' });
+            const y2LegBase = y2Label || ChartRenderer.resolvePresetAxisLabels(view, dispCfg.axisTitlePreset).y2Label || 'Y2';
+            const autoY2Legend = `${legendCfg.showY2Prefix !== false ? 'Y2: ' : ''}${y2LegBase}`;
+            const customY2 = typeof customLegendLabels.__y2 === 'string' ? customLegendLabels.__y2.trim() : '';
+            legendItems.push({
+              label: customY2 || autoY2Legend,
+              color: y2CustomAxisColor || '#475569',
+              kind: 'y2',
+              lineStyle: y2Style.lineStyle,
+              lineWidth: y2Style.lineWidth,
+              marker: y2Style.marker,
+              markerSize: y2Style.markerSize
+            });
           }
 
           const itemsPerRow = cssW < 520 ? 2 : 4;
-          const legendRows = Math.max(1, Math.ceil(legendItems.length / itemsPerRow));
-          const plot = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, legendRows);
+          const legendRows = legendCfg.visible === false ? 0 : Math.max(1, Math.ceil(legendItems.length / itemsPerRow));
+          const plot = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, legendRows, legendCfg, { axisTitleSize, axisTickSize });
 
           let xMin = Infinity, xMax = -Infinity;
           let y1Min = Infinity, y1Max = -Infinity;
@@ -3898,9 +4721,6 @@
           if (!Number.isFinite(y1Min)) { y1Min = 0; y1Max = 100; }
           if (!Number.isFinite(y2Min)) { y2Min = 0; y2Max = 10; }
 
-          const y1Pad = (y1Max - y1Min) * 0.06 || 1;
-          const y2Pad = (y2Max - y2Min) * 0.1 || 0.5;
-
           const zoom = this.state.zoomOverride;
           const syncedX = this.state.syncedXRange;
 
@@ -3910,26 +4730,17 @@
           } else if (syncedX) {
             xBounds = DataUtils.niceScale(syncedX[0], syncedX[1], 6);
           } else {
-            xBounds = DataUtils.niceScale(
-              view.xMin !== null ? view.xMin : Math.max(0, xMin),
-              view.xMax !== null ? view.xMax : xMax,
-              6
-            );
+            xBounds = this.computeAutoXBounds(xMax, view.xMin, view.xMax);
           }
 
-          const y1RawMin = zoom ? zoom.y1Min : (view.y1Min !== null ? view.y1Min : y1Min - y1Pad);
-          const y1RawMax = zoom ? zoom.y1Max : (view.y1Max !== null ? view.y1Max : y1Max + y1Pad);
-          const y1Bounds = (view.y1Min !== null && view.y1Max !== null && !zoom)
-            ? { min: view.y1Min, max: view.y1Max, ticks: DataUtils.niceScale(view.y1Min, view.y1Max, 6).ticks }
-            : DataUtils.niceScale(y1RawMin, y1RawMax, 6);
-          if (view.y1Min !== null && !zoom) y1Bounds.min = view.y1Min;
-          if (view.y1Max !== null && !zoom) y1Bounds.max = view.y1Max;
+          let y1Bounds;
+          if (zoom) {
+            y1Bounds = DataUtils.niceScale(zoom.y1Min, zoom.y1Max, 6);
+          } else {
+            y1Bounds = this.computeAutoY1Bounds(y1Max, view);
+          }
 
-          const y2RawMin = view.y2Min !== null ? view.y2Min : Math.max(0, y2Min - y2Pad);
-          const y2RawMax = view.y2Max !== null ? view.y2Max : y2Max + y2Pad;
-          const y2Bounds = DataUtils.niceScale(y2RawMin, y2RawMax, 6);
-          if (view.y2Min !== null) y2Bounds.min = view.y2Min;
-          if (view.y2Max !== null) y2Bounds.max = view.y2Max;
+          const y2Bounds = this.computeAutoY2Bounds(y2Min, y2Max, view);
 
           const mapX = (x) => plot.x + ((x - xBounds.min) / Math.max(1e-9, xBounds.max - xBounds.min)) * plot.w;
           const mapY1 = (y) => plot.y + plot.h - ((y - y1Bounds.min) / Math.max(1e-9, y1Bounds.max - y1Bounds.min)) * plot.h;
@@ -3960,21 +4771,31 @@
           ctx.rect(plot.x, plot.y, plot.w, plot.h);
           ctx.clip();
 
-          // 1) Y1 Solid Lines
+          // 1) Y1 Lines & Optional Markers
+          const y1Dash = this._getLineDash(y1Style.lineStyle);
+          const y1Width = Math.min(3.5, Math.max(0.8, Number(y1Style.lineWidth) || 2.0));
           for (const s of renderedSeries) {
             const pts = s.y1MainPoints;
             if (!pts.length) continue;
-            ctx.strokeStyle = s.dataset.color;
-            ctx.lineWidth = 2.0;
-            ctx.setLineDash([]);
-            ctx.beginPath();
-            pts.forEach((p, idx) => {
-              const px = mapX(p.x);
-              const py = mapY1(p.y);
-              if (idx === 0) ctx.moveTo(px, py);
-              else ctx.lineTo(px, py);
-            });
-            ctx.stroke();
+            if (y1Dash !== null) {
+              ctx.strokeStyle = s.dataset.color;
+              ctx.lineWidth = y1Width;
+              ctx.setLineDash(y1Dash);
+              ctx.beginPath();
+              pts.forEach((p, idx) => {
+                const px = mapX(p.x);
+                const py = mapY1(p.y);
+                if (idx === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+              });
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+            if (y1Style.marker && y1Style.marker !== 'none') {
+              for (const p of pts) {
+                this._drawMarker(ctx, y1Style.marker, mapX(p.x), mapY1(p.y), y1Style.markerSize, s.dataset.color, '#FFFFFF', 1.1);
+              }
+            }
           }
 
           // 2) RPT Markers
@@ -4000,34 +4821,33 @@
             }
           }
 
-          // 3) Y2 Dashed + Markers
+          // 3) Y2 Lines & Optional Markers
           if (hasY2) {
+            const y2Dash = this._getLineDash(y2Style.lineStyle);
+            const y2Width = Math.min(3.5, Math.max(0.8, Number(y2Style.lineWidth) || 1.6));
             for (const s of renderedSeries) {
               const pts = s.y2Points;
               if (!pts.length) continue;
-              ctx.strokeStyle = s.dataset.color;
-              ctx.lineWidth = 1.6;
-              ctx.setLineDash([5, 4]);
-              ctx.beginPath();
-              pts.forEach((p, idx) => {
-                const px = mapX(p.x);
-                const py = mapY2(p.y);
-                if (idx === 0) ctx.moveTo(px, py);
-                else ctx.lineTo(px, py);
-              });
-              ctx.stroke();
-              ctx.setLineDash([]);
-
-              ctx.fillStyle = s.dataset.color;
-              ctx.strokeStyle = '#FFFFFF';
-              ctx.lineWidth = 1.2;
-              for (const p of pts) {
-                const px = mapX(p.x);
-                const py = mapY2(p.y);
+              const y2Color = y2CustomAxisColor || s.dataset.color;
+              if (y2Dash !== null) {
+                ctx.strokeStyle = y2Color;
+                ctx.lineWidth = y2Width;
+                ctx.setLineDash(y2Dash);
                 ctx.beginPath();
-                ctx.arc(px, py, 3.6, 0, Math.PI * 2);
-                ctx.fill();
+                pts.forEach((p, idx) => {
+                  const px = mapX(p.x);
+                  const py = mapY2(p.y);
+                  if (idx === 0) ctx.moveTo(px, py);
+                  else ctx.lineTo(px, py);
+                });
                 ctx.stroke();
+                ctx.setLineDash([]);
+              }
+
+              if (y2Style.marker && y2Style.marker !== 'none') {
+                for (const p of pts) {
+                  this._drawMarker(ctx, y2Style.marker, mapX(p.x), mapY2(p.y), y2Style.markerSize, y2Color, '#FFFFFF', 1.2);
+                }
               }
             }
           }
@@ -4062,8 +4882,10 @@
           ctx.lineWidth = 1.2;
           ctx.strokeRect(Math.round(plot.x) + 0.5, Math.round(plot.y) + 0.5, plot.w, plot.h);
 
-          const numFont = `${plot.compact ? 10.5 : 11.5}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
-          const titleFont = `bold ${plot.compact ? 11.5 : 12.5}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+          const effTickSize = plot.compact ? Math.max(8, axisTickSize - 1) : axisTickSize;
+          const effTitleSize = plot.compact ? Math.max(9, axisTitleSize - 1) : axisTitleSize;
+          const numFont = `${effTickSize}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+          const titleFont = `bold ${effTitleSize}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
           ctx.fillStyle = '#334155';
           ctx.font = numFont;
 
@@ -4100,6 +4922,7 @@
           if (hasY2) {
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
+            ctx.fillStyle = y2CustomAxisColor || '#334155';
             const y2Dec = (y2Bounds.max - y2Bounds.min) < 5 ? 2 : 1;
             for (const tick of y2Bounds.ticks) {
               if (tick < y2Bounds.min - 1e-9 || tick > y2Bounds.max + 1e-9) continue;
@@ -4107,23 +4930,22 @@
               ctx.beginPath();
               ctx.moveTo(plot.x + plot.w, py);
               ctx.lineTo(plot.x + plot.w + 4, py);
-              ctx.strokeStyle = '#334155';
+              ctx.strokeStyle = y2CustomAxisColor || '#334155';
               ctx.stroke();
               ctx.fillText(tick.toFixed(y2Dec).replace(/\.0$/, ''), plot.x + plot.w + 7, py);
             }
           }
 
           // Axis Titles
-          const { xLabel, y1Label, y2Label } = this.getAxisLabels(view);
           ctx.fillStyle = '#0F172A';
           ctx.font = titleFont;
 
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
-          ctx.fillText(xLabel, plot.x + plot.w / 2, plot.y + plot.h + (plot.compact ? 22 : 26));
+          ctx.fillText(xLabel, plot.x + plot.w / 2, plot.y + plot.h + (plot.compact ? 16 : 19) + Math.round(effTickSize * 0.65));
 
           ctx.save();
-          ctx.translate(plot.x - (plot.compact ? 42 : 50), plot.y + plot.h / 2);
+          ctx.translate(plot.x - ((plot.compact ? 36 : 42) + Math.round(effTickSize * 0.7)), plot.y + plot.h / 2);
           ctx.rotate(-Math.PI / 2);
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -4132,7 +4954,8 @@
 
           if (hasY2) {
             ctx.save();
-            ctx.translate(plot.x + plot.w + (plot.compact ? 44 : 52), plot.y + plot.h / 2);
+            ctx.fillStyle = y2CustomAxisColor || '#0F172A';
+            ctx.translate(plot.x + plot.w + ((plot.compact ? 38 : 44) + Math.round(effTickSize * 0.7)), plot.y + plot.h / 2);
             ctx.rotate(Math.PI / 2);
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
@@ -4140,55 +4963,59 @@
             ctx.restore();
           }
 
-          // Top Legend
-          ctx.font = `${plot.compact ? 10.5 : 11.5}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
-          ctx.textBaseline = 'middle';
-          ctx.textAlign = 'left';
-          for (let row = 0; row < legendRows; row++) {
-            const slice = legendItems.slice(row * itemsPerRow, (row + 1) * itemsPerRow);
-            const widths = slice.map(it => 24 + ctx.measureText(it.label).width + 12);
-            const rowW = widths.reduce((a, b) => a + b, 0) - 12;
-            let curX = plot.x + (plot.w - rowW) / 2;
-            const curY = plot.y - 13 - (legendRows - 1 - row) * 18;
+          // Legend (Top external or Inside-plot boxed)
+          if (legendCfg.visible !== false && legendItems.length) {
+            ctx.font = `${legendFontSize}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'left';
 
-            slice.forEach((it, idx) => {
-              ctx.strokeStyle = it.color;
-              ctx.fillStyle = it.color;
-              if (it.kind === 'y1') {
-                ctx.lineWidth = 2.2;
-                ctx.setLineDash([]);
-                ctx.beginPath();
-                ctx.moveTo(curX, curY);
-                ctx.lineTo(curX + 16, curY);
-                ctx.stroke();
-              } else if (it.kind === 'rpt') {
-                ctx.fillStyle = '#FFFFFF';
-                ctx.lineWidth = 1.8;
-                ctx.beginPath();
-                const cx = curX + 8;
-                ctx.moveTo(cx, curY - 4.5);
-                ctx.lineTo(cx + 4.5, curY);
-                ctx.lineTo(cx, curY + 4.5);
-                ctx.lineTo(cx - 4.5, curY);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-              } else {
-                ctx.lineWidth = 1.6;
-                ctx.setLineDash([4, 3]);
-                ctx.beginPath();
-                ctx.moveTo(curX, curY);
-                ctx.lineTo(curX + 16, curY);
-                ctx.stroke();
-                ctx.setLineDash([]);
-                ctx.beginPath();
-                ctx.arc(curX + 8, curY, 3, 0, Math.PI * 2);
-                ctx.fill();
+            if (!legendCfg.position || legendCfg.position === 'top') {
+              const rowStep = Math.max(17, legendFontSize + 6);
+              for (let row = 0; row < legendRows; row++) {
+                const slice = legendItems.slice(row * itemsPerRow, (row + 1) * itemsPerRow);
+                const widths = slice.map(it => 24 + ctx.measureText(it.label).width + 12);
+                const rowW = widths.reduce((a, b) => a + b, 0) - 12;
+                let curX = plot.x + (plot.w - rowW) / 2;
+                const curY = plot.y - 12 - (legendRows - 1 - row) * rowStep;
+
+                slice.forEach((it, idx) => {
+                  this._drawLegendSwatch(ctx, it, curX, curY);
+                  ctx.fillStyle = '#0F172A';
+                  ctx.fillText(it.label, curX + 21, curY);
+                  curX += widths[idx];
+                });
               }
-              ctx.fillStyle = '#0F172A';
-              ctx.fillText(it.label, curX + 21, curY);
-              curX += widths[idx];
-            });
+            } else {
+              const padX = 10;
+              const padY = 7;
+              const rowH = Math.max(16, legendFontSize + 5);
+              const maxLabelW = legendItems.reduce((m, it) => Math.max(m, ctx.measureText(it.label).width), 0);
+              const boxW = Math.min(plot.w - 16, Math.ceil(21 + maxLabelW + padX * 2));
+              const boxH = Math.min(plot.h - 16, padY * 2 + legendItems.length * rowH);
+              const inset = 10;
+              const isRight = legendCfg.position === 'inside-tr' || legendCfg.position === 'inside-br';
+              const isBottom = legendCfg.position === 'inside-br' || legendCfg.position === 'inside-bl';
+              const bx = isRight ? (plot.x + plot.w - boxW - inset) : (plot.x + inset);
+              const by = isBottom ? (plot.y + plot.h - boxH - inset) : (plot.y + inset);
+
+              ctx.save();
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+              ctx.strokeStyle = '#CBD5E1';
+              ctx.lineWidth = 1;
+              ctx.fillRect(bx, by, boxW, boxH);
+              ctx.strokeRect(bx + 0.5, by + 0.5, boxW, boxH);
+              ctx.beginPath();
+              ctx.rect(bx + 1, by + 1, Math.max(0, boxW - 2), Math.max(0, boxH - 2));
+              ctx.clip();
+
+              legendItems.forEach((it, idx) => {
+                const cy = by + padY + rowH * idx + rowH / 2;
+                this._drawLegendSwatch(ctx, it, bx + padX, cy);
+                ctx.fillStyle = '#0F172A';
+                ctx.fillText(it.label, bx + padX + 21, cy);
+              });
+              ctx.restore();
+            }
           }
 
           if (!isExport) {
@@ -4324,7 +5151,11 @@
         _renderTooltip(clientX, clientY, cycleX) {
           const view = this.state.view;
           const rowsHtml = [];
-          const { y2Label } = this.getAxisLabels(view);
+          const dispCfg = this.state.displayConfig || normalizeDisplayConfig(null);
+          const { y2Label } = this.getAxisLabels(view, dispCfg);
+          const y2CustomColor = (dispCfg.style?.y2?.colorMode === 'custom' && dispCfg.style?.y2?.customColor)
+            ? dispCfg.style.y2.customColor
+            : null;
           const y1Unit = view.y1Metric.startsWith('retention') ? '%' : (view.y1Metric === 'energy' ? 'Wh' : 'Ah');
 
           for (const s of this.state.lastRenderedSeries) {
@@ -4352,7 +5183,7 @@
             if (pY2) {
               rowsHtml.push(`
                 <div class="tt-row">
-                  <span class="tt-label"><span class="tt-dot" style="background:${s.dataset.color}"></span>${y2Label}</span>
+                  <span class="tt-label"><span class="tt-dot" style="background:${y2CustomColor || s.dataset.color}"></span>${y2Label || 'Y2'}</span>
                   <span class="tt-val">${pY2.y.toFixed(2)}</span>
                 </div>
               `);
@@ -4418,6 +5249,21 @@
       const METRIC_FORMULAS = RULES.metricFormulas || {};
       const CHART_PRESETS = RULES.chartPresets || {};
       const DEFAULT_SPECS = METRIC_FORMULAS.defaultSpecs || { capAh: 5.5, engWh: 20.0, eolPct: 80 };
+      const DEFAULT_STYLE = CHART_PRESETS.DEFAULT_CHART_STYLE || {
+        y1: { lineStyle: 'solid', lineWidth: 2.0, marker: 'none', markerSize: 3.5 },
+        y2: { lineStyle: 'dashed', lineWidth: 1.6, marker: 'circle', markerSize: 3.5, colorMode: 'cell', customColor: '#BE123C' }
+      };
+      const DEFAULT_LEGEND = CHART_PRESETS.DEFAULT_LEGEND_CONFIG || {
+        visible: true,
+        position: 'top',
+        fontSize: 11.5,
+        showY2Prefix: true,
+        customLabels: {}
+      };
+      const DEFAULT_TYPOGRAPHY = CHART_PRESETS.DEFAULT_TYPOGRAPHY || {
+        axisTitleSize: 12.5,
+        axisTickSize: 11.5
+      };
       const {
         DataUtils,
         CsvParser,
@@ -4441,6 +5287,7 @@
           syncedXRange: null,
           sharedKpiCollapsed: false,
           activePropTab: 'metrics',
+          defaultAxisTitlePreset: CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
           commonSpecCap: DEFAULT_SPECS.capAh,
           commonSpecEng: DEFAULT_SPECS.engWh,
           eolEnabled: false,
@@ -4460,6 +5307,14 @@
             title: customTitle || `그래프 ${this.state.chartSeq}`,
             cellIds: [],
             aspectRatio: CHART_PRESETS.defaultAspectRatio || '4:3',
+            axisTitlePreset: this.state.defaultAxisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
+            axisTitles: { x: '', y1: '', y2: '' },
+            style: {
+              y1: { ...DEFAULT_STYLE.y1 },
+              y2: { ...DEFAULT_STYLE.y2 }
+            },
+            legend: { ...DEFAULT_LEGEND, customLabels: {} },
+            typography: { ...DEFAULT_TYPOGRAPHY },
             kpiCollapsed: false,
             view: {
               xAxis: 'totalCycle',
@@ -4559,9 +5414,31 @@
             y1MaxInput: $('y1MaxInput'),
             y2MinInput: $('y2MinInput'),
             y2MaxInput: $('y2MaxInput'),
+            xTitleInput: $('xTitleInput'),
+            y1TitleInput: $('y1TitleInput'),
+            y2TitleInput: $('y2TitleInput'),
             btnResetAxes: $('btnResetAxes'),
             propChartTitleInput: $('propChartTitleInput'),
             propAspectSelect: $('propAspectSelect'),
+            propAxisPresetSelect: $('propAxisPresetSelect'),
+
+            y1LineStyleSelect: $('y1LineStyleSelect'),
+            y1LineWidthInput: $('y1LineWidthInput'),
+            y1MarkerSelect: $('y1MarkerSelect'),
+            y1MarkerSizeInput: $('y1MarkerSizeInput'),
+            y2LineStyleSelect: $('y2LineStyleSelect'),
+            y2LineWidthInput: $('y2LineWidthInput'),
+            y2MarkerSelect: $('y2MarkerSelect'),
+            y2MarkerSizeInput: $('y2MarkerSizeInput'),
+            y2ColorModeSelect: $('y2ColorModeSelect'),
+            y2CustomColorInput: $('y2CustomColorInput'),
+
+            legendVisibleCheck: $('legendVisibleCheck'),
+            legendPositionSelect: $('legendPositionSelect'),
+            legendFontSizeInput: $('legendFontSizeInput'),
+            legendShowY2PrefixCheck: $('legendShowY2PrefixCheck'),
+            btnResetLegendLabels: $('btnResetLegendLabels'),
+            propLegendLabelsList: $('propLegendLabelsList'),
 
             tooltip: $('chartTooltip'),
             dropOverlay: $('dropOverlay'),
@@ -4569,6 +5446,9 @@
             hitlModal: $('hitlModal'),
             hitlModalTitle: $('hitlModalTitle'),
             hitlModalMeta: $('hitlModalMeta'),
+            hitlDisplayNameInput: $('hitlDisplayNameInput'),
+            hitlOriginalFileHint: $('hitlOriginalFileHint'),
+            hitlAxisPresetSelect: $('hitlAxisPresetSelect'),
             hitlChargeModeBadge: $('hitlChargeModeBadge'),
             hitlMainFlow: $('hitlMainFlow'),
             hitlRptBadge: $('hitlRptBadge'),
@@ -4601,6 +5481,9 @@
               if (parsed.gridMode && ['1', '2', '2x2'].includes(parsed.gridMode)) {
                 this.state.gridMode = parsed.gridMode;
               }
+              if (parsed.defaultAxisTitlePreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[parsed.defaultAxisTitlePreset]) {
+                this.state.defaultAxisTitlePreset = parsed.defaultAxisTitlePreset;
+              }
               const legacySpec = parsed.commonSpec ?? parsed.view?.specValue;
               if (Number.isFinite(parsed.commonSpecCap) && parsed.commonSpecCap > 0) {
                 this.state.commonSpecCap = parsed.commonSpecCap;
@@ -4620,6 +5503,7 @@
           try {
             localStorage.setItem(this.PREFS_KEY, JSON.stringify({
               gridMode: this.state.gridMode,
+              defaultAxisTitlePreset: this.state.defaultAxisTitlePreset,
               commonSpecCap: this.state.commonSpecCap,
               commonSpecEng: this.state.commonSpecEng
             }));
@@ -4809,6 +5693,7 @@
             const chart = this.getActiveChart();
             if (!chart) return;
             chart.view.showRptOverlay = d.rptOverlayCheck.checked;
+            this.syncRightPanelLegendLabels();
             this.redrawSingleChart(chart.id);
           });
 
@@ -4826,6 +5711,7 @@
             const chart = this.getActiveChart();
             if (!chart) return;
             Object.assign(chart.view, { xMin: null, xMax: null, y1Min: null, y1Max: null, y2Min: null, y2Max: null });
+            chart.axisTitles = { x: '', y1: '', y2: '' };
             this.state.syncedXRange = null;
             this.renderers.get(chart.id)?.resetZoom();
             this.syncRightPanel();
@@ -4848,6 +5734,108 @@
             const cardSelect = d.chartsGrid.querySelector(`.multi-chart-card[data-chart-id="${chart.id}"] .chart-ratio-select`);
             if (cardSelect) cardSelect.value = chart.aspectRatio;
             this.redrawSingleChart(chart.id);
+          });
+
+          d.propAxisPresetSelect.addEventListener('change', () => {
+            const chart = this.getActiveChart();
+            if (!chart) return;
+            chart.axisTitlePreset = d.propAxisPresetSelect.value;
+            this.syncRightPanel();
+            this.redrawSingleChart(chart.id);
+          });
+
+          const bindAxisTitle = (el, axisKey) => {
+            el.addEventListener('input', () => {
+              const chart = this.getActiveChart();
+              if (!chart) return;
+              this.ensureChartDisplayDefaults(chart);
+              chart.axisTitles[axisKey] = el.value;
+              this.redrawSingleChart(chart.id);
+            });
+          };
+          bindAxisTitle(d.xTitleInput, 'x');
+          bindAxisTitle(d.y1TitleInput, 'y1');
+          bindAxisTitle(d.y2TitleInput, 'y2');
+
+          const bindStyleVal = (el, axisKey, prop, isNum = false, minVal = 0.5, maxVal = 10, eventName = 'change') => {
+            el.addEventListener(eventName, () => {
+              const chart = this.getActiveChart();
+              if (!chart) return;
+              this.ensureChartDisplayDefaults(chart);
+              if (isNum) {
+                const v = Number(el.value);
+                if (!Number.isFinite(v)) return;
+                chart.style[axisKey][prop] = Math.min(maxVal, Math.max(minVal, v));
+              } else {
+                chart.style[axisKey][prop] = el.value;
+              }
+              if (axisKey === 'y2' && prop === 'colorMode') {
+                this.syncRightPanel();
+              }
+              this.redrawSingleChart(chart.id);
+            });
+          };
+          bindStyleVal(d.y1LineStyleSelect, 'y1', 'lineStyle', false);
+          bindStyleVal(d.y1LineWidthInput, 'y1', 'lineWidth', true, 1.0, 3.0, 'input');
+          bindStyleVal(d.y1MarkerSelect, 'y1', 'marker', false);
+          bindStyleVal(d.y1MarkerSizeInput, 'y1', 'markerSize', true, 2.0, 6.0, 'input');
+
+          bindStyleVal(d.y2LineStyleSelect, 'y2', 'lineStyle', false);
+          bindStyleVal(d.y2LineWidthInput, 'y2', 'lineWidth', true, 1.0, 3.0, 'input');
+          bindStyleVal(d.y2MarkerSelect, 'y2', 'marker', false);
+          bindStyleVal(d.y2MarkerSizeInput, 'y2', 'markerSize', true, 2.0, 6.0, 'input');
+          bindStyleVal(d.y2ColorModeSelect, 'y2', 'colorMode', false);
+          bindStyleVal(d.y2CustomColorInput, 'y2', 'customColor', false, 0, 0, 'input');
+
+          d.legendVisibleCheck.addEventListener('change', () => {
+            const chart = this.getActiveChart();
+            if (!chart) return;
+            this.ensureChartDisplayDefaults(chart);
+            chart.legend.visible = d.legendVisibleCheck.checked;
+            this.syncRightPanel();
+            this.redrawSingleChart(chart.id);
+          });
+          d.legendPositionSelect.addEventListener('change', () => {
+            const chart = this.getActiveChart();
+            if (!chart) return;
+            this.ensureChartDisplayDefaults(chart);
+            chart.legend.position = d.legendPositionSelect.value;
+            this.redrawSingleChart(chart.id);
+          });
+          d.legendFontSizeInput.addEventListener('input', () => {
+            const chart = this.getActiveChart();
+            if (!chart) return;
+            this.ensureChartDisplayDefaults(chart);
+            const v = Number(d.legendFontSizeInput.value);
+            if (!Number.isFinite(v)) return;
+            chart.legend.fontSize = Math.min(14, Math.max(9, v));
+            const popVal = d.chartsGrid.querySelector(`.multi-chart-card[data-chart-id="${chart.id}"] .font-step-val[data-font-key="legendSize"]`);
+            if (popVal) popVal.textContent = `${chart.legend.fontSize.toFixed(1).replace(/\.0$/, '')}px`;
+            this.redrawSingleChart(chart.id);
+          });
+          d.legendShowY2PrefixCheck.addEventListener('change', () => {
+            const chart = this.getActiveChart();
+            if (!chart) return;
+            this.ensureChartDisplayDefaults(chart);
+            chart.legend.showY2Prefix = d.legendShowY2PrefixCheck.checked;
+            this.syncRightPanelLegendLabels();
+            this.redrawSingleChart(chart.id);
+          });
+          d.btnResetLegendLabels.addEventListener('click', () => {
+            const chart = this.getActiveChart();
+            if (!chart) return;
+            this.ensureChartDisplayDefaults(chart);
+            chart.legend.customLabels = {};
+            this.syncRightPanelLegendLabels();
+            this.redrawSingleChart(chart.id);
+          });
+
+          document.addEventListener('click', (e) => {
+            if (e.target.closest('.font-popover-wrap')) return;
+            this.closeAllFontPopovers();
+          });
+          document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') this.closeAllFontPopovers();
           });
 
           d.btnExportCsv.addEventListener('click', () => this.exportCleanedCsv());
@@ -5018,7 +6006,7 @@
         openHitlModal(item) {
           this.state.currentHitlItem = item;
           const d = this.dom;
-          const { parsed, config } = item;
+          const { parsed, config, existingDatasetId } = item;
 
           const remaining = this.state.pendingQueue.length;
           d.hitlModalTitle.textContent = `평가 패턴 자동 분석 확인 — ${parsed.fileName}`;
@@ -5035,6 +6023,12 @@
             metaTags.push(`<span class="meta-tag matched">✓ 저장 템플릿 자동 매칭: ${config.matchedTemplateName}</span>`);
           }
           d.hitlModalMeta.innerHTML = metaTags.join('');
+
+          const existingDs = existingDatasetId ? this.state.datasets.find(x => x.id === existingDatasetId) : null;
+          const baseName = parsed.fileName.replace(/\.[^/.]+$/, '');
+          d.hitlDisplayNameInput.value = existingDs ? existingDs.displayName : baseName;
+          d.hitlOriginalFileHint.textContent = `원본: ${parsed.fileName}`;
+          d.hitlAxisPresetSelect.value = this.state.defaultAxisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short';
 
           d.chkSaveTemplate.checked = false;
           d.txtTemplateName.disabled = true;
@@ -5234,6 +6228,13 @@
 
           const { existingDatasetId, targetChartId, parsed, cycles, config } = item;
           const records = CycleAggregator.aggregate(cycles, config);
+          const baseName = parsed.fileName.replace(/\.[^/.]+$/, '');
+          const customDisplayName = (this.dom.hitlDisplayNameInput?.value || '').trim() || baseName;
+          const selectedPreset = this.dom.hitlAxisPresetSelect?.value;
+          if (selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+            this.state.defaultAxisTitlePreset = selectedPreset;
+            this.savePreferences();
+          }
 
           if (this.dom.chkSaveTemplate.checked) {
             const tpl = TemplateMatcher.createTemplate(this.dom.txtTemplateName.value, config);
@@ -5243,16 +6244,20 @@
           if (existingDatasetId) {
             const ds = this.state.datasets.find(d => d.id === existingDatasetId);
             if (ds) {
+              ds.displayName = customDisplayName;
               ds.config = config;
               ds.records = records;
+            }
+            const activeChart = this.getActiveChart();
+            if (activeChart && selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+              activeChart.axisTitlePreset = selectedPreset;
             }
           } else {
             const idx = this.state.datasets.length;
             const palette = DataUtils.ENGINEERING_PALETTE;
-            const baseName = parsed.fileName.replace(/\.[^/.]+$/, '');
             const ds = {
               id: `cell_${Date.now()}_${idx}`,
-              displayName: baseName,
+              displayName: customDisplayName,
               color: palette[idx % palette.length],
               parsed,
               cycles,
@@ -5263,9 +6268,14 @@
             this.state.selectedDatasetId = ds.id;
 
             const targetChart = this.state.charts.find(c => c.id === (targetChartId || this.state.activeChartId)) || this.getActiveChart();
-            if (targetChart && !targetChart.cellIds.includes(ds.id)) {
-              targetChart.cellIds.push(ds.id);
-              this.state.activeChartId = targetChart.id;
+            if (targetChart) {
+              if (selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+                targetChart.axisTitlePreset = selectedPreset;
+              }
+              if (!targetChart.cellIds.includes(ds.id)) {
+                targetChart.cellIds.push(ds.id);
+                this.state.activeChartId = targetChart.id;
+              }
             }
           }
 
@@ -5484,6 +6494,152 @@
           `;
         },
 
+        closeAllFontPopovers(exceptChartId = null) {
+          this.dom.chartsGrid.querySelectorAll('.font-popover-wrap').forEach(wrap => {
+            if (exceptChartId && wrap.dataset.chartId === exceptChartId) return;
+            wrap.querySelector('.font-popover')?.classList.remove('open');
+            wrap.querySelector('.btn-font-toggle')?.classList.remove('active');
+          });
+        },
+
+        _createFontPopoverWrap(chart) {
+          this.ensureChartDisplayDefaults(chart);
+          const wrap = document.createElement('div');
+          wrap.className = 'font-popover-wrap';
+          wrap.dataset.chartId = chart.id;
+
+          const btnToggle = document.createElement('button');
+          btnToggle.type = 'button';
+          btnToggle.className = 'btn-font-toggle';
+          btnToggle.textContent = 'Aa';
+          btnToggle.title = '축 제목 · 눈금 · 범례 글씨 크기 조절';
+
+          const pop = document.createElement('div');
+          pop.className = 'font-popover';
+          pop.addEventListener('click', (e) => e.stopPropagation());
+          pop.addEventListener('mousedown', (e) => e.stopPropagation());
+
+          const popHead = document.createElement('div');
+          popHead.className = 'font-popover-head';
+          popHead.innerHTML = '<span>글씨 크기 (px)</span>';
+          pop.appendChild(popHead);
+
+          const fmtVal = (v) => `${Number(v).toFixed(1).replace(/\.0$/, '')}px`;
+          const stepperRows = [
+            {
+              key: 'axisTitleSize',
+              label: '축 제목',
+              min: 9,
+              max: 18,
+              step: 0.5,
+              get: () => chart.typography.axisTitleSize,
+              set: (val) => { chart.typography.axisTitleSize = val; }
+            },
+            {
+              key: 'axisTickSize',
+              label: '축 눈금',
+              min: 8,
+              max: 16,
+              step: 0.5,
+              get: () => chart.typography.axisTickSize,
+              set: (val) => { chart.typography.axisTickSize = val; }
+            },
+            {
+              key: 'legendSize',
+              label: '범례',
+              min: 9,
+              max: 14,
+              step: 0.5,
+              get: () => chart.legend.fontSize,
+              set: (val) => {
+                chart.legend.fontSize = val;
+                if (chart.id === this.state.activeChartId && this.dom.legendFontSizeInput) {
+                  this.dom.legendFontSizeInput.value = val;
+                }
+              }
+            }
+          ];
+
+          const valEls = {};
+          for (const spec of stepperRows) {
+            const row = document.createElement('div');
+            row.className = 'font-popover-row';
+
+            const lbl = document.createElement('span');
+            lbl.textContent = spec.label;
+
+            const grp = document.createElement('div');
+            grp.className = 'font-step-group';
+
+            const btnDown = document.createElement('button');
+            btnDown.type = 'button';
+            btnDown.className = 'font-step-btn';
+            btnDown.textContent = '▼';
+            btnDown.title = `${spec.label} 축소`;
+
+            const valSpan = document.createElement('span');
+            valSpan.className = 'font-step-val';
+            valSpan.dataset.fontKey = spec.key;
+            valSpan.textContent = fmtVal(spec.get());
+            valEls[spec.key] = valSpan;
+
+            const btnUp = document.createElement('button');
+            btnUp.type = 'button';
+            btnUp.className = 'font-step-btn';
+            btnUp.textContent = '▲';
+            btnUp.title = `${spec.label} 확대`;
+
+            const applyDelta = (delta) => {
+              const next = Math.min(spec.max, Math.max(spec.min, Math.round((spec.get() + delta) * 10) / 10));
+              spec.set(next);
+              valSpan.textContent = fmtVal(next);
+              this.redrawSingleChart(chart.id);
+            };
+            btnDown.addEventListener('click', () => applyDelta(-spec.step));
+            btnUp.addEventListener('click', () => applyDelta(spec.step));
+
+            grp.appendChild(btnDown);
+            grp.appendChild(valSpan);
+            grp.appendChild(btnUp);
+            row.appendChild(lbl);
+            row.appendChild(grp);
+            pop.appendChild(row);
+          }
+
+          const foot = document.createElement('div');
+          foot.className = 'font-popover-foot';
+          const btnReset = document.createElement('button');
+          btnReset.type = 'button';
+          btnReset.className = 'btn-xs';
+          btnReset.textContent = '기본값 초기화';
+          btnReset.addEventListener('click', () => {
+            chart.typography = { ...DEFAULT_TYPOGRAPHY };
+            chart.legend.fontSize = DEFAULT_LEGEND.fontSize ?? 11.5;
+            stepperRows.forEach(s => { valEls[s.key].textContent = fmtVal(s.get()); });
+            if (chart.id === this.state.activeChartId && this.dom.legendFontSizeInput) {
+              this.dom.legendFontSizeInput.value = chart.legend.fontSize;
+            }
+            this.redrawSingleChart(chart.id);
+          });
+          foot.appendChild(btnReset);
+          pop.appendChild(foot);
+
+          btnToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = pop.classList.contains('open');
+            this.closeAllFontPopovers(isOpen ? null : chart.id);
+            if (!isOpen) {
+              stepperRows.forEach(s => { valEls[s.key].textContent = fmtVal(s.get()); });
+              pop.classList.add('open');
+              btnToggle.classList.add('active');
+            }
+          });
+
+          wrap.appendChild(btnToggle);
+          wrap.appendChild(pop);
+          return wrap;
+        },
+
         renderWorkspace() {
           this.updateCenterToolbar();
 
@@ -5579,6 +6735,7 @@
               this.renderers.get(chart.id)?.copyHighResPng(chart.title, (msg, type) => this.showToast(msg, type));
             });
 
+            ctrls.appendChild(this._createFontPopoverWrap(chart));
             ctrls.appendChild(ratioSel);
             ctrls.appendChild(btnCopyPng);
 
@@ -5730,23 +6887,65 @@
                   </svg>
                 </div>
                 <h4>빈 그래프입니다</h4>
-                <p>우측 [그래프 속성 → 지표·셀] 또는 좌측 [로드된 셀 목록]에서 이 그래프에 표시할 셀을 선택하세요.</p>
+                <p>우측 [그래프 속성 → 지표/데이터 설정] 또는 좌측 [로드된 셀 목록]에서 이 그래프에 표시할 셀을 선택하세요.</p>
               `;
             }
           }
+        },
+
+        ensureChartDisplayDefaults(chart) {
+          if (!chart) return chart;
+          if (!chart.axisTitlePreset) {
+            chart.axisTitlePreset = this.state.defaultAxisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short';
+          }
+          if (!chart.axisTitles || typeof chart.axisTitles !== 'object') {
+            chart.axisTitles = { x: '', y1: '', y2: '' };
+          }
+          if (!chart.style || typeof chart.style !== 'object') {
+            chart.style = {
+              y1: { ...DEFAULT_STYLE.y1 },
+              y2: { ...DEFAULT_STYLE.y2 }
+            };
+          } else {
+            chart.style.y1 = { ...DEFAULT_STYLE.y1, ...(chart.style.y1 || {}) };
+            chart.style.y2 = { ...DEFAULT_STYLE.y2, ...(chart.style.y2 || {}) };
+          }
+          if (!chart.legend || typeof chart.legend !== 'object') {
+            chart.legend = { ...DEFAULT_LEGEND, customLabels: {} };
+          } else {
+            chart.legend = {
+              ...DEFAULT_LEGEND,
+              ...chart.legend,
+              customLabels: { ...(chart.legend.customLabels || {}) }
+            };
+          }
+          if (!chart.typography || typeof chart.typography !== 'object') {
+            chart.typography = { ...DEFAULT_TYPOGRAPHY };
+          } else {
+            chart.typography = { ...DEFAULT_TYPOGRAPHY, ...chart.typography };
+          }
+          return chart;
         },
 
         redrawSingleChart(chartId) {
           const chart = this.state.charts.find(c => c.id === chartId);
           const renderer = this.renderers.get(chartId);
           if (!chart || !renderer) return;
+          this.ensureChartDisplayDefaults(chart);
           const dsList = this.getChartDatasets(chart);
           renderer.setData(
             dsList,
             chart.view,
             chart.aspectRatio,
             this.state.syncXAxis ? this.state.syncedXRange : null,
-            { enabled: this.state.eolEnabled, value: this.state.eolValue }
+            { enabled: this.state.eolEnabled, value: this.state.eolValue },
+            {
+              axisTitlePreset: chart.axisTitlePreset,
+              axisTitles: chart.axisTitles,
+              style: chart.style,
+              legend: chart.legend,
+              typography: chart.typography
+            }
           );
         },
 
@@ -5889,10 +7088,106 @@
           d.y2MinInput.value = v.y2Min ?? '';
           d.y2MaxInput.value = v.y2Max ?? '';
 
+          this.ensureChartDisplayDefaults(chart);
           d.propChartTitleInput.value = chart.title;
           d.propAspectSelect.value = chart.aspectRatio;
+          d.propAxisPresetSelect.value = chart.axisTitlePreset;
+
+          const presetLabels = ChartRenderer.resolvePresetAxisLabels(v, chart.axisTitlePreset);
+          d.xTitleInput.value = chart.axisTitles.x || '';
+          d.xTitleInput.placeholder = presetLabels.xLabel || '자동 (프리셋 제목)';
+          d.y1TitleInput.value = chart.axisTitles.y1 || '';
+          d.y1TitleInput.placeholder = presetLabels.y1Label || '자동 (프리셋 제목)';
+          d.y2TitleInput.value = chart.axisTitles.y2 || '';
+          d.y2TitleInput.placeholder = presetLabels.y2Label || '자동 (프리셋 제목)';
+
+          const y1s = chart.style.y1;
+          d.y1LineStyleSelect.value = y1s.lineStyle;
+          d.y1LineWidthInput.value = y1s.lineWidth;
+          d.y1MarkerSelect.value = y1s.marker;
+          d.y1MarkerSizeInput.value = y1s.markerSize;
+
+          const y2s = chart.style.y2;
+          d.y2LineStyleSelect.value = y2s.lineStyle;
+          d.y2LineWidthInput.value = y2s.lineWidth;
+          d.y2MarkerSelect.value = y2s.marker;
+          d.y2MarkerSizeInput.value = y2s.markerSize;
+          d.y2ColorModeSelect.value = y2s.colorMode;
+          d.y2CustomColorInput.value = y2s.customColor || '#BE123C';
+          d.y2CustomColorInput.disabled = y2s.colorMode !== 'custom';
+
+          const leg = chart.legend;
+          d.legendVisibleCheck.checked = leg.visible !== false;
+          d.legendPositionSelect.value = leg.position || 'top';
+          d.legendFontSizeInput.value = leg.fontSize ?? 11.5;
+          d.legendShowY2PrefixCheck.checked = leg.showY2Prefix !== false;
+          const legendDisabled = leg.visible === false;
+          d.legendPositionSelect.disabled = legendDisabled;
+          d.legendFontSizeInput.disabled = legendDisabled;
+          d.legendShowY2PrefixCheck.disabled = legendDisabled;
 
           this.syncRightPanelCellList();
+          this.syncRightPanelLegendLabels();
+        },
+
+        syncRightPanelLegendLabels() {
+          const container = this.dom.propLegendLabelsList;
+          if (!container) return;
+          container.innerHTML = '';
+
+          const chart = this.getActiveChart();
+          const dsList = this.getChartDatasets(chart);
+          if (this.dom.btnResetLegendLabels) {
+            this.dom.btnResetLegendLabels.disabled = !chart || dsList.length === 0;
+          }
+
+          if (!chart || !dsList.length) {
+            container.innerHTML = '<div class="cell-empty-note" style="padding:6px 4px;">표시할 셀을 선택하면 범례 텍스트를 수정할 수 있습니다.</div>';
+            return;
+          }
+
+          this.ensureChartDisplayDefaults(chart);
+          const customLabels = chart.legend.customLabels || {};
+          const legendDisabled = chart.legend.visible === false;
+
+          const addLabelRow = (key, autoText, swatchColor, isRpt = false) => {
+            const row = document.createElement('div');
+            row.className = 'legend-label-row';
+
+            const sw = document.createElement('span');
+            sw.className = `legend-label-swatch${isRpt ? ' rpt' : ''}`;
+            if (!isRpt) sw.style.background = swatchColor;
+
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.value = customLabels[key] || '';
+            inp.placeholder = autoText;
+            inp.title = `범례 텍스트 (기본값: ${autoText})`;
+            inp.disabled = legendDisabled;
+            inp.addEventListener('input', () => {
+              chart.legend.customLabels[key] = inp.value;
+              this.redrawSingleChart(chart.id);
+            });
+
+            row.appendChild(sw);
+            row.appendChild(inp);
+            container.appendChild(row);
+          };
+
+          for (const ds of dsList) {
+            addLabelRow(ds.id, ds.displayName, ds.color, false);
+          }
+          if (chart.view.showRptOverlay) {
+            addLabelRow('__rpt', 'RPT Ref.', '#334155', true);
+          }
+          if (chart.view.y2Metric && chart.view.y2Metric !== 'none') {
+            const y2Style = chart.style?.y2 || DEFAULT_STYLE.y2;
+            const y2Color = (y2Style.colorMode === 'custom' && y2Style.customColor) ? y2Style.customColor : '#475569';
+            const customY2Axis = (chart.axisTitles?.y2 || '').trim();
+            const presetY2 = ChartRenderer.resolvePresetAxisLabels(chart.view, chart.axisTitlePreset).y2Label || 'Y2';
+            const autoY2 = `${chart.legend.showY2Prefix !== false ? 'Y2: ' : ''}${customY2Axis || presetY2}`;
+            addLabelRow('__y2', autoY2, y2Color, false);
+          }
         },
 
         syncRightPanelCellList() {

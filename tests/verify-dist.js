@@ -219,14 +219,136 @@ assert.strictEqual(loadedLegacy[0].signature.mainSeq.length, 6);
 assert(loadedLegacy[0].summary.includes('Main:'));
 console.log('[PASS] Template topology matching & legacy localStorage fallback verified');
 
-// 7. ChartRenderer default 4:3, labels, and destroy() window listener cleanup
-const renderer = new CD.ChartRenderer({ addEventListener: () => {} }, {}, () => {});
+// 7. ChartRenderer default 4:3, axis presets, custom labels, style/legend, and destroy() cleanup
+const makeMockCtx = (drawLog) => ({
+  save: () => {},
+  restore: () => {},
+  scale: () => {},
+  fillRect: (x, y, w, h) => drawLog.fillRects.push({ x, y, w, h, fillStyle: drawLog.fillStyle }),
+  strokeRect: (x, y, w, h) => drawLog.strokeRects.push({ x, y, w, h, strokeStyle: drawLog.strokeStyle }),
+  beginPath: () => {},
+  closePath: () => {},
+  rect: () => {},
+  clip: () => {},
+  moveTo: () => {},
+  lineTo: () => {},
+  arc: () => drawLog.arcs.push(drawLog.fillStyle),
+  fill: () => {},
+  stroke: () => drawLog.strokes.push(drawLog.strokeStyle),
+  fillText: (txt) => drawLog.texts.push({ txt, fillStyle: drawLog.fillStyle, font: drawLog.font }),
+  translate: () => {},
+  rotate: () => {},
+  setLineDash: () => {},
+  measureText: (txt) => ({ width: String(txt || '').length * 6.5 }),
+  set fillStyle(v) { drawLog.fillStyle = v; },
+  get fillStyle() { return drawLog.fillStyle; },
+  set strokeStyle(v) { drawLog.strokeStyle = v; },
+  get strokeStyle() { return drawLog.strokeStyle; },
+  set font(v) { drawLog.font = v; },
+  get font() { return drawLog.font; }
+});
+const drawLog = { fillRects: [], strokeRects: [], arcs: [], strokes: [], texts: [], fillStyle: '', strokeStyle: '', font: '' };
+const origCreateElement = sandbox.document.createElement;
+sandbox.document.createElement = (tag) => {
+  if (tag === 'canvas') {
+    return { width: 800, height: 600, style: {}, getContext: () => makeMockCtx(drawLog) };
+  }
+  return origCreateElement(tag);
+};
+
+const mockCanvas = {
+  parentElement: { clientWidth: 800, clientHeight: 600, querySelector: () => null },
+  style: {},
+  addEventListener: () => {},
+  getContext: () => makeMockCtx(drawLog)
+};
+const renderer = new CD.ChartRenderer(mockCanvas, {}, () => {});
 assert.strictEqual(renderer.state.aspectRatio, '4:3');
+
+assert(CR.chartPresets.AXIS_TITLE_PRESETS?.en_short && CR.chartPresets.AXIS_TITLE_PRESETS?.en_full && CR.chartPresets.AXIS_TITLE_PRESETS?.ko, 'AXIS_TITLE_PRESETS must include en_short, en_full, ko');
+assert(CR.chartPresets.DEFAULT_CHART_STYLE?.y1 && CR.chartPresets.DEFAULT_CHART_STYLE?.y2, 'DEFAULT_CHART_STYLE missing');
+assert(CR.chartPresets.DEFAULT_LEGEND_CONFIG?.position === 'top', 'DEFAULT_LEGEND_CONFIG missing');
+
+const viewRetEng = { xAxis: 'totalCycle', y1Metric: 'retention_init', y1Unit: 'energy', y1Basis: 'discharge', y2Metric: 'dcir', xMin: null, xMax: null, y1Min: null, y1Max: null, y2Min: null, y2Max: null };
 assert.strictEqual(
-  renderer.getAxisLabels({ xAxis: 'totalCycle', y1Metric: 'retention_init', y1Unit: 'energy', y1Basis: 'discharge', y2Metric: 'dcir' }).y1Label,
+  renderer.getAxisLabels(viewRetEng, { axisTitlePreset: 'en_full', axisTitles: {} }).y1Label,
   'Discharge Energy Retention vs Initial (%)'
 );
+assert.strictEqual(
+  renderer.getAxisLabels(viewRetEng, { axisTitlePreset: 'en_short', axisTitles: {} }).y1Label,
+  'Energy Retention (% vs. Initial)'
+);
+assert.strictEqual(
+  renderer.getAxisLabels(viewRetEng, { axisTitlePreset: 'ko', axisTitles: {} }).xLabel,
+  '사이클 수 (Cycle)'
+);
+assert.strictEqual(
+  renderer.getAxisLabels(viewRetEng, { axisTitlePreset: 'en_short', axisTitles: { y1: 'Custom Retention (%)' } }).y1Label,
+  'Custom Retention (%)'
+);
+
+const plotTop = renderer.computePlotBox(800, 600, '4:3', true, 1, { visible: true, position: 'top', fontSize: 11.5 });
+const plotInside = renderer.computePlotBox(800, 600, '4:3', true, 1, { visible: true, position: 'inside-tr', fontSize: 11.5 });
+const plotHidden = renderer.computePlotBox(800, 600, '4:3', true, 1, { visible: false, position: 'top', fontSize: 11.5 });
+assert(plotInside.h >= plotTop.h && plotHidden.h === plotInside.h, 'Inside/hidden legend should expand plot box');
+
+// 8. Auto-axis range rules (X 100-ceil, Y1 zero+10% snap, Y2 <= 50% plot height), typography & custom legend labels
+const ax310 = renderer.computeAutoXBounds(310, null, null);
+assert.strictEqual(ax310.min, 0);
+assert.strictEqual(ax310.max, 400);
+const ax60 = renderer.computeAutoXBounds(60, null, null);
+assert.strictEqual(ax60.min, 0);
+assert.strictEqual(ax60.max, 100);
+
+const ay1Init = renderer.computeAutoY1Bounds(100, { y1Metric: 'retention_init', y1Min: null, y1Max: null });
+assert.strictEqual(ay1Init.min, 0);
+assert.strictEqual(ay1Init.max, 110);
+const ay1Spec = renderer.computeAutoY1Bounds(102, { y1Metric: 'retention_spec', y1Min: null, y1Max: null });
+assert.strictEqual(ay1Spec.min, 0);
+assert.strictEqual(ay1Spec.max, 115);
+const ay1Eng = renderer.computeAutoY1Bounds(18.5, { y1Metric: 'energy', y1Min: null, y1Max: null });
+assert.strictEqual(ay1Eng.min, 0);
+assert.strictEqual(ay1Eng.max, 20.5);
+const ay1Cap = renderer.computeAutoY1Bounds(5.5, { y1Metric: 'capacity', y1Min: null, y1Max: null });
+assert.strictEqual(ay1Cap.min, 0);
+assert.strictEqual(ay1Cap.max, 6.5);
+
+const ay2Dcir = renderer.computeAutoY2Bounds(17.0, 20.4, { y2Min: null, y2Max: null });
+assert((20.4 - ay2Dcir.min) / (ay2Dcir.max - ay2Dcir.min) <= 0.5 + 1e-9, 'Y2 max data must stay at or below 50% plot height');
+
+dsA.id = 'cell_test_a';
+drawLog.fillRects.length = 0; drawLog.arcs.length = 0; drawLog.texts.length = 0;
+renderer.setData([dsA], { ...viewCapSpec, y2Metric: 'dcir' }, '4:3', null, null, {
+  axisTitlePreset: 'en_short',
+  axisTitles: { x: 'Custom Cycle (N)' },
+  style: {
+    y1: { lineStyle: 'solid', lineWidth: 2.0, marker: 'none', markerSize: 3.5 },
+    y2: { lineStyle: 'dashed', lineWidth: 1.6, marker: 'none', markerSize: 3.5, colorMode: 'custom', customColor: '#DC2626' }
+  },
+  legend: {
+    visible: true,
+    position: 'inside-tr',
+    fontSize: 12,
+    showY2Prefix: false,
+    customLabels: { cell_test_a: 'Ref Cell 1', __rpt: 'Ref Check', __y2: 'Cell DCIR' }
+  },
+  typography: { axisTitleSize: 15, axisTickSize: 13 }
+});
+assert.strictEqual(drawLog.arcs.length, 0, 'marker: none must not draw arc markers');
+assert(drawLog.texts.some(t => t.txt === 'Custom Cycle (N)' && String(t.font).startsWith('bold 15px')), 'Custom X axis title and 15px title font must apply');
+assert(drawLog.texts.some(t => t.txt === '0' && String(t.font).startsWith('13px')), 'Custom 13px tick font must apply');
+assert(drawLog.texts.some(t => t.txt === 'DCIR (mΩ)' && t.fillStyle === '#DC2626'), 'Custom Y2 color must apply to Y2 axis title');
+assert(drawLog.fillRects.some(r => r.fillStyle === 'rgba(255, 255, 255, 0.92)'), 'inside-tr legend box must render');
+assert(drawLog.texts.some(t => t.txt === 'Ref Cell 1'), 'Custom cell legend label must render');
+assert(drawLog.texts.some(t => t.txt === 'Ref Check'), 'Custom RPT legend label must render');
+assert(drawLog.texts.some(t => t.txt === 'Cell DCIR'), 'Custom Y2 legend label must render');
+
+drawLog.texts.length = 0;
+const expCanvas = renderer.render(3);
+assert(expCanvas && expCanvas.width === 2400 && expCanvas.height === 1800, '3x export canvas must scale properly');
+assert(drawLog.texts.some(t => t.txt === 'Ref Cell 1') && drawLog.texts.some(t => t.txt === 'Cell DCIR'), '3x export must keep custom legend text');
+
 assert.strictEqual(windowListeners.get('mouseup')?.size, 1);
 renderer.destroy();
 assert.strictEqual(windowListeners.get('mouseup')?.size, 0);
-console.log('[PASS] ChartRenderer default 4:3, axis labels, and destroy() leak cleanup verified');
+console.log('[PASS] Auto-axis rules, typography, custom legend labels, 3x export, and destroy() verified');

@@ -229,8 +229,8 @@
 
         <!-- 2-Tab Selector -->
         <div class="panel-tabs" id="propTabs">
-          <button type="button" data-tab="metrics" class="active">지표·셀</button>
-          <button type="button" data-tab="axes">축·범위</button>
+          <button type="button" data-tab="metrics" class="active">지표/데이터 설정</button>
+          <button type="button" data-tab="axes">차트/축 표시 설정</button>
         </div>
 
         <div class="panel-body">
@@ -337,74 +337,221 @@
             </section>
           </div>
 
-          <!-- Tab 2: Axes & Display -->
-          <div id="propTabAxes" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <!-- Tab 2: Chart & Axis Display Settings -->
+          <div id="propTabAxes" class="hidden" style="display:flex; flex-direction:column; gap:7px;">
+            <section class="ctrl-section sec-slate">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">① 차트 기본</span>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="inline-row">
+                  <div class="inline-field">
+                    <label for="propChartTitleInput">제목</label>
+                    <input id="propChartTitleInput" type="text" placeholder="그래프 제목" />
+                  </div>
+                </div>
+                <div class="inline-row">
+                  <div class="inline-field">
+                    <label for="propAspectSelect">비율</label>
+                    <select id="propAspectSelect">
+                      <option value="4:3">4:3 (기본)</option>
+                      <option value="1:1">1:1 정사각형</option>
+                      <option value="16:9">16:9 와이드</option>
+                      <option value="free">자유 비율</option>
+                    </select>
+                  </div>
+                  <div class="inline-field">
+                    <label for="propAxisPresetSelect">프리셋</label>
+                    <select id="propAxisPresetSelect">
+                      <option value="en_short">영문 축약형</option>
+                      <option value="en_full">영문 표준형</option>
+                      <option value="ko">한글형</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <section class="ctrl-section sec-navy">
               <div class="ctrl-section-head">
-                <span class="ctrl-section-head-title">X축 구간 필터</span>
-              </div>
-              <div class="ctrl-section-body">
-                <div class="field-grid-2">
-                  <div class="field-row">
-                    <label for="xMinInput">Min Cycle</label>
-                    <input id="xMinInput" type="number" placeholder="자동" />
-                  </div>
-                  <div class="field-row">
-                    <label for="xMaxInput">Max Cycle</label>
-                    <input id="xMaxInput" type="number" placeholder="자동" />
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section class="ctrl-section sec-slate">
-              <div class="ctrl-section-head">
-                <span class="ctrl-section-head-title">Y1 / Y2 축 범위 조정</span>
+                <span class="ctrl-section-head-title">② X·Y1·Y2 축 제목·범위</span>
                 <div class="ctrl-section-head-actions">
-                  <button id="btnResetAxes" type="button" class="btn-xs">축 초기화</button>
+                  <button id="btnResetAxes" type="button" class="btn-xs">축·제목 초기화</button>
                 </div>
               </div>
               <div class="ctrl-section-body">
-                <div class="field-grid-2">
-                  <div class="field-row">
-                    <label for="y1MinInput">Y1 Min</label>
-                    <input id="y1MinInput" type="number" step="any" placeholder="자동" />
-                  </div>
-                  <div class="field-row">
-                    <label for="y1MaxInput">Y1 Max</label>
-                    <input id="y1MaxInput" type="number" step="any" placeholder="자동" />
+                <div class="axis-group-box">
+                  <div class="axis-group-label">X축 (Cycle)</div>
+                  <input id="xTitleInput" type="text" placeholder="자동 (프리셋 제목)" />
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="xMinInput">Min</label>
+                      <input id="xMinInput" type="number" placeholder="자동" />
+                    </div>
+                    <div class="inline-field">
+                      <label for="xMaxInput">Max</label>
+                      <input id="xMaxInput" type="number" placeholder="자동" />
+                    </div>
                   </div>
                 </div>
-                <div class="field-grid-2">
-                  <div class="field-row">
-                    <label for="y2MinInput">Y2 Min</label>
-                    <input id="y2MinInput" type="number" step="any" placeholder="자동" />
+
+                <div class="axis-group-box">
+                  <div class="axis-group-label">Y1축 (좌측)</div>
+                  <input id="y1TitleInput" type="text" placeholder="자동 (프리셋 제목)" />
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y1MinInput">Min</label>
+                      <input id="y1MinInput" type="number" step="any" placeholder="자동" />
+                    </div>
+                    <div class="inline-field">
+                      <label for="y1MaxInput">Max</label>
+                      <input id="y1MaxInput" type="number" step="any" placeholder="자동" />
+                    </div>
                   </div>
-                  <div class="field-row">
-                    <label for="y2MaxInput">Y2 Max</label>
-                    <input id="y2MaxInput" type="number" step="any" placeholder="자동" />
+                </div>
+
+                <div class="axis-group-box">
+                  <div class="axis-group-label">Y2축 (우측)</div>
+                  <input id="y2TitleInput" type="text" placeholder="자동 (프리셋 제목)" />
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y2MinInput">Min</label>
+                      <input id="y2MinInput" type="number" step="any" placeholder="자동" />
+                    </div>
+                    <div class="inline-field">
+                      <label for="y2MaxInput">Max</label>
+                      <input id="y2MaxInput" type="number" step="any" placeholder="자동" />
+                    </div>
                   </div>
                 </div>
               </div>
             </section>
 
-            <section class="ctrl-section sec-slate">
+            <section class="ctrl-section sec-y1">
               <div class="ctrl-section-head">
-                <span class="ctrl-section-head-title">차트 표시 설정</span>
+                <span class="ctrl-section-head-title">③ 선 · 마커 · 색상 스타일</span>
               </div>
               <div class="ctrl-section-body">
-                <div class="field-row">
-                  <label for="propChartTitleInput">차트 제목</label>
-                  <input id="propChartTitleInput" type="text" placeholder="그래프 제목" />
+                <div class="style-subgroup">
+                  <div class="style-subgroup-head">Y1 스타일 (좌측 축)</div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y1LineStyleSelect">선</label>
+                      <select id="y1LineStyleSelect">
+                        <option value="solid">실선</option>
+                        <option value="dashed">파선</option>
+                        <option value="dotted">점선</option>
+                        <option value="none">선 없음</option>
+                      </select>
+                    </div>
+                    <div class="inline-field compact-num">
+                      <label for="y1LineWidthInput">두께</label>
+                      <input id="y1LineWidthInput" type="number" min="1" max="3" step="0.2" value="2.0" />
+                    </div>
+                  </div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y1MarkerSelect">마커</label>
+                      <select id="y1MarkerSelect">
+                        <option value="none">없음</option>
+                        <option value="circle">원 (●)</option>
+                        <option value="square">사각 (■)</option>
+                        <option value="diamond">다이아몬드 (◆)</option>
+                      </select>
+                    </div>
+                    <div class="inline-field compact-num">
+                      <label for="y1MarkerSizeInput">크기</label>
+                      <input id="y1MarkerSizeInput" type="number" min="2" max="6" step="0.5" value="3.5" />
+                    </div>
+                  </div>
                 </div>
-                <div class="field-row">
-                  <label for="propAspectSelect">Plot 영역 비율</label>
-                  <select id="propAspectSelect">
-                    <option value="4:3">4:3 (기본)</option>
-                    <option value="1:1">1:1 정사각형</option>
-                    <option value="16:9">16:9 와이드</option>
-                    <option value="free">자유 비율</option>
-                  </select>
+
+                <div class="style-subgroup">
+                  <div class="style-subgroup-head">Y2 스타일 (우측 축)</div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y2LineStyleSelect">선</label>
+                      <select id="y2LineStyleSelect">
+                        <option value="solid">실선</option>
+                        <option value="dashed" selected>파선</option>
+                        <option value="dotted">점선</option>
+                        <option value="none">선 없음</option>
+                      </select>
+                    </div>
+                    <div class="inline-field compact-num">
+                      <label for="y2LineWidthInput">두께</label>
+                      <input id="y2LineWidthInput" type="number" min="1" max="3" step="0.2" value="1.6" />
+                    </div>
+                  </div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y2MarkerSelect">마커</label>
+                      <select id="y2MarkerSelect">
+                        <option value="none">없음</option>
+                        <option value="circle" selected>원 (●)</option>
+                        <option value="square">사각 (■)</option>
+                        <option value="diamond">다이아몬드 (◆)</option>
+                      </select>
+                    </div>
+                    <div class="inline-field compact-num">
+                      <label for="y2MarkerSizeInput">크기</label>
+                      <input id="y2MarkerSizeInput" type="number" min="2" max="6" step="0.5" value="3.5" />
+                    </div>
+                  </div>
+                  <div class="inline-row">
+                    <div class="inline-field">
+                      <label for="y2ColorModeSelect">색상</label>
+                      <select id="y2ColorModeSelect">
+                        <option value="cell">셀 색상 따름</option>
+                        <option value="custom">Y2 전용 색상</option>
+                      </select>
+                    </div>
+                    <input id="y2CustomColorInput" type="color" value="#BE123C" class="y2-color-picker" title="Y2 전용 색상 선택" />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="ctrl-section sec-y2">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">④ 범례(Legend) 설정</span>
+                <div class="ctrl-section-head-actions">
+                  <button id="btnResetLegendLabels" type="button" class="btn-xs">텍스트 초기화</button>
+                </div>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="inline-row between">
+                  <label class="checkbox-row">
+                    <input id="legendVisibleCheck" type="checkbox" checked />
+                    <span>범례 표시</span>
+                  </label>
+                  <div class="inline-field compact-num">
+                    <label for="legendFontSizeInput">글자</label>
+                    <input id="legendFontSizeInput" type="number" min="9" max="14" step="0.5" value="11.5" />
+                    <span class="inline-unit">px</span>
+                  </div>
+                </div>
+                <div class="inline-row">
+                  <div class="inline-field">
+                    <label for="legendPositionSelect">위치</label>
+                    <select id="legendPositionSelect">
+                      <option value="top">차트 상단(외부)</option>
+                      <option value="inside-tr">플롯 내부 우상</option>
+                      <option value="inside-tl">플롯 내부 좌상</option>
+                      <option value="inside-br">플롯 내부 우하</option>
+                      <option value="inside-bl">플롯 내부 좌하</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="checkbox-row">
+                  <input id="legendShowY2PrefixCheck" type="checkbox" checked />
+                  <span>Y2 접두어(Y2:) 표시</span>
+                </label>
+                <div class="legend-labels-box">
+                  <div class="axis-group-label">범례 텍스트 (비워두면 자동)</div>
+                  <div id="propLegendLabelsList" class="legend-labels-list">
+                    <div class="cell-empty-note" style="padding:6px 4px;">표시할 셀을 선택하면 범례 텍스트를 수정할 수 있습니다.</div>
+                  </div>
                 </div>
               </div>
             </section>
@@ -437,6 +584,11 @@
       </div>
 
       <div class="modal-body">
+        <div class="hitl-display-name-bar">
+          <label for="hitlDisplayNameInput">셀 표시명 (범례명)</label>
+          <input id="hitlDisplayNameInput" type="text" placeholder="보고서/범례에 표시될 짧은 이름 (예: Cell #1)" />
+          <span id="hitlOriginalFileHint" class="hitl-file-hint"></span>
+        </div>
         <div class="hitl-grid">
           <!-- Card 1: Main Cycle -->
           <div class="pattern-card">
@@ -468,6 +620,14 @@
               <span>이 패턴 구조 저장 (StepNo·전류 독립형)</span>
             </label>
             <input id="txtTemplateName" type="text" placeholder="템플릿 이름 (예: 3단 Step + 100cyc RPT)" disabled />
+          </div>
+          <div class="hitl-axis-preset-group">
+            <label for="hitlAxisPresetSelect">기본 축 제목 스타일</label>
+            <select id="hitlAxisPresetSelect">
+              <option value="en_short">영문 축약형</option>
+              <option value="en_full">영문 표준형</option>
+              <option value="ko">한글형</option>
+            </select>
           </div>
           <div class="modal-btn-group">
             <button id="btnHitlCancel" type="button">취소</button>
