@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>원통형 전지 Cycle 평가 대시보드 ({{TITLE_VERSION}})</title>
+  {{BUILD_COMMENT}}
+  <style>
+{{STYLES}}
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Global Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2" />
+            <path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1" />
+            <path d="m11 7-3 5h4l-3 5" />
+            <line x1="22" y1="11" x2="22" y2="13" />
+          </svg>
+        </div>
+        <div class="brand-text-col">
+          <h1 class="brand-heading">Battery Cycle Visualizer &amp; Reporter</h1>
+          <div class="brand-subrow">
+            <span class="brand-desc">원통형 전지 Cycle 평가 데이터 분석 · 자동 패턴 인식 및 리포팅</span>
+            <span class="brand-version">{{VERSION_BADGE}}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="headerStatusPill" class="header-status-pill" title="현재 로드된 셀 데이터 수">
+          <span id="headerStatusDot" class="header-status-dot"></span>
+          <span id="headerStatusText">로드된 셀 0개</span>
+        </span>
+        <button id="btnManageTemplates" type="button" title="저장된 구조 시그니처 템플릿 관리">
+          템플릿 관리
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Boxed-Panel Workspace -->
+    <main class="workspace">
+      <!-- Left Boxed Panel: Cell & Pattern Management -->
+      <aside id="leftPanel" class="panel-card side-panel left-panel">
+        <div class="panel-header panel-header-left">
+          <div class="panel-title-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+            </svg>
+            <span>셀 &amp; 패턴 관리</span>
+            <span id="cellCountBadge" class="panel-count-pill">0</span>
+          </div>
+          <button id="btnToggleLeft" class="btn-ghost btn-sm" title="좌측 패널 접기/펼치기">◀</button>
+        </div>
+
+        <div class="panel-body">
+          <!-- 1. Data Input -->
+          <section class="ctrl-section sec-teal">
+            <div class="ctrl-section-head">
+              <span class="ctrl-section-head-title">1. 원본 데이터 입력</span>
+            </div>
+            <div class="ctrl-section-body">
+              <input id="csvFileInput" type="file" accept=".csv,.txt" multiple class="hidden" />
+              <button id="btnAddFiles" type="button" class="btn-primary" style="width:100%;" title="PNE StepEnd.csv 파일 불러오기">
+                + StepEnd.csv 추가
+              </button>
+              <button id="btnLeftTemplates" type="button" class="btn-sm" style="width:100%;" title="구조 시그니처 템플릿 관리 및 JSON 내보내기/불러오기">
+                패턴 템플릿 관리
+              </button>
+            </div>
+          </section>
+
+          <!-- 2. Loaded Cells List -->
+          <section class="ctrl-section sec-teal">
+            <div class="ctrl-section-head">
+              <span class="ctrl-section-head-title">2. 로드된 셀 목록</span>
+              <span class="num" style="font-size:10.5px; color:var(--text-muted)">활성 차트 연결</span>
+            </div>
+            <div class="ctrl-section-body">
+              <div id="cellList" class="cell-list">
+                <div class="cell-empty-note">StepEnd.csv 파일을 추가하거나 중앙 그래프 상자에 드래그 앤 드롭하세요.</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Selected Cell Applied Pattern Summary -->
+          <section class="ctrl-section sec-navy">
+            <div class="ctrl-section-head">
+              <span class="ctrl-section-head-title">3. 선택 셀 적용 패턴</span>
+              <div class="ctrl-section-head-actions">
+                <button id="btnQuickEditPattern" type="button" class="btn-ghost btn-xs hidden" title="선택된 셀의 Cycle 패턴 재설정">패턴 수정</button>
+              </div>
+            </div>
+            <div class="ctrl-section-body">
+              <div id="selectedPatternBody" class="pattern-summary-grid">
+                <div class="cell-empty-note" style="padding:10px 6px;">셀을 추가하거나 선택하면 확정된 Main/RPT Step 구조가 표시됩니다.</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. Common Evaluation Standards -->
+          <section class="ctrl-section sec-slate">
+            <div class="ctrl-section-head">
+              <span class="ctrl-section-head-title">4. 평가 공통 기준</span>
+            </div>
+            <div class="ctrl-section-body">
+              <div class="field-grid-2">
+                <div class="field-row">
+                  <label for="commonSpecCapInput">Spec 용량 (Ah)</label>
+                  <input id="commonSpecCapInput" type="number" step="0.001" min="0.001" value="5.500" />
+                </div>
+                <div class="field-row">
+                  <label for="commonSpecEngInput">Spec 에너지 (Wh)</label>
+                  <input id="commonSpecEngInput" type="number" step="0.01" min="0.001" value="20.000" />
+                </div>
+              </div>
+              <div class="eol-inline-row">
+                <label class="checkbox-row" style="font-size:11.5px;">
+                  <input id="eolLineEnabledCheck" type="checkbox" />
+                  <span>EoL 기준선 표시</span>
+                </label>
+                <div class="eol-pct-wrap">
+                  <input id="eolLineValueInput" type="number" min="1" max="100" step="1" value="80" />
+                  <span class="num" style="font-size:11.5px; color:var(--text-secondary);">%</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="panel-footer">
+          <button id="btnExportCsv" type="button" class="btn-sm" disabled style="width:100%;" title="활성 차트에 포함된 셀의 사이클별 정제 CSV 다운로드">
+            정제 데이터 CSV 추출
+          </button>
+        </div>
+      </aside>
+
+      <!-- Center Boxed Panel: Chart Workspace -->
+      <section id="centerPanel" class="panel-card center-panel">
+        <div class="panel-header panel-header-center">
+          <div class="panel-title-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1E3A5F" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18" />
+              <path d="M18 17V9" />
+              <path d="M13 17V5" />
+              <path d="M8 17v-3" />
+            </svg>
+            <span>그래프 편집</span>
+            <span id="chartCountBadge" class="panel-count-pill">1</span>
+          </div>
+
+          <div class="panel-header-actions panel-header-extra">
+            <button id="btnAddChart" type="button" class="btn-accent btn-sm" title="새 빈 그래프 창 추가">
+              + 그래프 추가
+            </button>
+
+            <div class="segmented icon-only" id="gridModeSegmented" title="화면 분할 배치 전환">
+              <button type="button" data-grid="1" title="1열 단일 뷰" aria-label="1열 단일 뷰">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                </svg>
+              </button>
+              <button type="button" data-grid="2" class="active" title="2열 분할" aria-label="2열 분할">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <path d="M12 3v18" />
+                </svg>
+              </button>
+              <button type="button" data-grid="2x2" title="2×2 격자" aria-label="2×2 격자">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" />
+                  <path d="M3 12h18" />
+                  <path d="M12 3v18" />
+                </svg>
+              </button>
+            </div>
+
+            <button id="btnSyncXAxis" type="button" class="sync-pill" disabled title="여러 차트 간 X축(Cycle) 확대 구간 동기화">
+              X축 동기화: OFF
+            </button>
+          </div>
+        </div>
+
+        <!-- Multi-Chart Viewport -->
+        <div id="chartsViewport" class="charts-viewport">
+          <div id="chartsGrid" class="charts-grid single-fill"></div>
+        </div>
+
+        <!-- Shared Bottom KPI Drawer (Displayed ONLY when charts.length === 1) -->
+        <div id="sharedKpiDrawer" class="shared-kpi-drawer">
+          <div id="sharedKpiHead" class="shared-kpi-head">
+            <div class="shared-kpi-title">
+              <span id="sharedKpiChevron">▾</span>
+              <span>핵심 지표 요약</span>
+              <span id="sharedKpiCount" class="panel-count-pill">0</span>
+            </div>
+            <button id="btnCopySharedKpi" type="button" class="btn-xs" disabled title="Excel/PPT 붙여넣기용 탭 구분 텍스트 복사">
+              표 텍스트 복사 (Excel/PPT)
+            </button>
+          </div>
+          <div id="sharedKpiBody" class="shared-kpi-body"></div>
+        </div>
+      </section>
+
+      <!-- Right Boxed Panel: Active Chart Properties -->
+      <aside id="rightPanel" class="panel-card side-panel right-panel">
+        <div class="panel-header panel-header-right">
+          <div class="panel-title-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3B4D7A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="4" y1="21" x2="4" y2="14" />
+              <line x1="4" y1="10" x2="4" y2="3" />
+              <line x1="12" y1="21" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12" y2="3" />
+              <line x1="20" y1="21" x2="20" y2="16" />
+              <line x1="20" y1="12" x2="20" y2="3" />
+              <line x1="2" y1="14" x2="6" y2="14" />
+              <line x1="10" y1="8" x2="14" y2="8" />
+              <line x1="18" y1="16" x2="22" y2="16" />
+            </svg>
+            <span>그래프 속성</span>
+            <span id="propActiveChartBadge" class="panel-active-badge">그래프 1</span>
+          </div>
+          <button id="btnToggleRight" class="btn-ghost btn-sm" title="우측 패널 접기/펼치기">▶</button>
+        </div>
+
+        <!-- 2-Tab Selector -->
+        <div class="panel-tabs" id="propTabs">
+          <button type="button" data-tab="metrics" class="active">지표·셀</button>
+          <button type="button" data-tab="axes">축·범위</button>
+        </div>
+
+        <div class="panel-body">
+          <!-- Tab 1: Metrics & Cells -->
+          <div id="propTabMetrics" style="display:flex; flex-direction:column; gap:10px;">
+            <section class="ctrl-section sec-navy">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">표시할 셀 선택</span>
+                <div class="ctrl-section-head-actions">
+                  <button id="btnPropSelectAll" type="button" class="btn-ghost btn-xs">전체</button>
+                  <button id="btnPropClearAll" type="button" class="btn-ghost btn-xs">해제</button>
+                </div>
+              </div>
+              <div class="ctrl-section-body">
+                <div id="propCellList" class="prop-cell-list">
+                  <div class="cell-empty-note" style="padding:8px 4px;">로드된 셀이 없습니다.</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="ctrl-section sec-navy">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">X축 (Cycle)</span>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="segmented" id="xAxisSegmented" style="width:100%; display:grid; grid-template-columns:1fr 1fr;">
+                  <button type="button" data-xaxis="totalCycle" class="active">TotalCycle</button>
+                  <button type="button" data-xaxis="curCycle">CurCycle</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="ctrl-section sec-y1">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">좌측 Y1</span>
+                <span class="axis-cue y1">─── 실선</span>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="field-row">
+                  <label for="y1MetricSelect">지표 선택</label>
+                  <select id="y1MetricSelect">
+                    <option value="retention_init">Retention % vs Initial</option>
+                    <option value="retention_spec">Retention % vs Spec.</option>
+                    <option value="capacity">Capacity (Ah)</option>
+                    <option value="energy">Energy (Wh)</option>
+                  </select>
+                </div>
+                <div id="y1UnitRow" class="field-row">
+                  <label>Retention 기준 단위</label>
+                  <div class="segmented" id="y1UnitSegmented" style="width:100%; display:grid; grid-template-columns:1fr 1fr;">
+                    <button type="button" data-unit="capacity" class="active">Capacity (Ah)</button>
+                    <button type="button" data-unit="energy">Energy (Wh)</button>
+                  </div>
+                </div>
+                <div class="field-row">
+                  <label>집계 기준</label>
+                  <div class="segmented" id="y1BasisSegmented" style="width:100%; display:grid; grid-template-columns:1fr 1fr;">
+                    <button type="button" data-basis="discharge" class="active">방전</button>
+                    <button type="button" data-basis="charge">충전</button>
+                  </div>
+                </div>
+                <div id="baseCycleRow" class="field-row">
+                  <label for="baseCycleInput">기준 사이클 (비워두면 첫 유효 Main Cycle)</label>
+                  <input id="baseCycleInput" type="number" min="1" placeholder="자동 (첫 Main Cycle)" />
+                </div>
+                <div id="specValueRow" class="field-row hidden">
+                  <div class="field-grid-2">
+                    <div class="field-row">
+                      <label for="specCapInput">Spec 용량 (Ah)</label>
+                      <input id="specCapInput" type="number" step="0.001" min="0.001" value="5.500" />
+                    </div>
+                    <div class="field-row">
+                      <label for="specEngInput">Spec 에너지 (Wh)</label>
+                      <input id="specEngInput" type="number" step="0.01" min="0.001" value="20.000" />
+                    </div>
+                  </div>
+                </div>
+                <label class="checkbox-row">
+                  <input id="rptOverlayCheck" type="checkbox" checked />
+                  <span>RPT (Ref. Cycle) 마커 오버레이</span>
+                </label>
+              </div>
+            </section>
+
+            <section class="ctrl-section sec-y2">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">우측 Y2</span>
+                <span class="axis-cue y2">- - ● - - 파선</span>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="field-row">
+                  <label for="y2MetricSelect">지표 선택</label>
+                  <select id="y2MetricSelect">
+                    <option value="none">사용 안 함</option>
+                    <option value="dcir" selected>DCIR (mΩ)</option>
+                    <option value="dcir_growth">DCIR Growth (%)</option>
+                    <option value="chg_end_temp">충전 종료 온도 (℃)</option>
+                    <option value="chg_max_temp">충전 최고 온도 (℃)</option>
+                    <option value="dchg_end_temp">방전 종료 온도 (℃)</option>
+                    <option value="dchg_max_temp">방전 최고 온도 (℃)</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Tab 2: Axes & Display -->
+          <div id="propTabAxes" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+            <section class="ctrl-section sec-navy">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">X축 구간 필터</span>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <label for="xMinInput">Min Cycle</label>
+                    <input id="xMinInput" type="number" placeholder="자동" />
+                  </div>
+                  <div class="field-row">
+                    <label for="xMaxInput">Max Cycle</label>
+                    <input id="xMaxInput" type="number" placeholder="자동" />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="ctrl-section sec-slate">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">Y1 / Y2 축 범위 조정</span>
+                <div class="ctrl-section-head-actions">
+                  <button id="btnResetAxes" type="button" class="btn-xs">축 초기화</button>
+                </div>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <label for="y1MinInput">Y1 Min</label>
+                    <input id="y1MinInput" type="number" step="any" placeholder="자동" />
+                  </div>
+                  <div class="field-row">
+                    <label for="y1MaxInput">Y1 Max</label>
+                    <input id="y1MaxInput" type="number" step="any" placeholder="자동" />
+                  </div>
+                </div>
+                <div class="field-grid-2">
+                  <div class="field-row">
+                    <label for="y2MinInput">Y2 Min</label>
+                    <input id="y2MinInput" type="number" step="any" placeholder="자동" />
+                  </div>
+                  <div class="field-row">
+                    <label for="y2MaxInput">Y2 Max</label>
+                    <input id="y2MaxInput" type="number" step="any" placeholder="자동" />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="ctrl-section sec-slate">
+              <div class="ctrl-section-head">
+                <span class="ctrl-section-head-title">차트 표시 설정</span>
+              </div>
+              <div class="ctrl-section-body">
+                <div class="field-row">
+                  <label for="propChartTitleInput">차트 제목</label>
+                  <input id="propChartTitleInput" type="text" placeholder="그래프 제목" />
+                </div>
+                <div class="field-row">
+                  <label for="propAspectSelect">Plot 영역 비율</label>
+                  <select id="propAspectSelect">
+                    <option value="4:3">4:3 (기본)</option>
+                    <option value="1:1">1:1 정사각형</option>
+                    <option value="16:9">16:9 와이드</option>
+                    <option value="free">자유 비율</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Global Drag Drop Overlay -->
+  <div id="dropOverlay" class="drop-overlay">
+    <div class="drop-overlay-card">
+      <h3>StepEnd.csv 파일을 놓아 분석을 시작하세요</h3>
+      <p>여러 셀 CSV 파일을 동시에 드롭할 수 있습니다.</p>
+    </div>
+  </div>
+
+  <!-- Hover Tooltip -->
+  <div id="chartTooltip" class="chart-tooltip"></div>
+
+  <!-- HITL Pattern Confirmation Modal -->
+  <div id="hitlModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 id="hitlModalTitle">평가 패턴 자동 분석 확인</h3>
+          <div id="hitlModalMeta" class="modal-meta"></div>
+        </div>
+        <button id="btnHitlClose" class="btn-ghost">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="hitl-grid">
+          <!-- Card 1: Main Cycle -->
+          <div class="pattern-card">
+            <div class="pattern-card-header">
+              <span class="pattern-card-title">[카드 1] Main Cycle 구성 (반복 수명 패턴)</span>
+              <span id="hitlChargeModeBadge" class="mode-badge">-</span>
+            </div>
+            <div class="flow-hint">각 스텝 블록을 클릭하거나 역할을 변경해 메인 충전/방전/제외를 지정하세요.</div>
+            <div id="hitlMainFlow" class="seq-flow"></div>
+          </div>
+
+          <!-- Card 2: RPT Cycle -->
+          <div class="pattern-card">
+            <div class="pattern-card-header">
+              <span class="pattern-card-title">[카드 2] RPT Cycle 구성 (주기적 점검 패턴)</span>
+              <span id="hitlRptBadge" class="mode-badge rpt-badge">미감지</span>
+            </div>
+            <div id="hitlRptContent"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div id="hitlPreviewBar" class="preview-bar">집계 미리보기 계산 중...</div>
+        <div class="modal-footer-actions">
+          <div class="save-template-group">
+            <label class="checkbox-row">
+              <input id="chkSaveTemplate" type="checkbox" />
+              <span>이 패턴 구조 저장 (StepNo·전류 독립형)</span>
+            </label>
+            <input id="txtTemplateName" type="text" placeholder="템플릿 이름 (예: 3단 Step + 100cyc RPT)" disabled />
+          </div>
+          <div class="modal-btn-group">
+            <button id="btnHitlCancel" type="button">취소</button>
+            <button id="btnHitlConfirm" type="button" class="btn-primary">확정 및 차트 반영</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Template Manager Modal -->
+  <div id="templateModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>구조 시그니처 템플릿 관리</h3>
+          <div class="modal-meta">
+            <span>Step 번호와 전류 크기에 무관하게 스텝 시퀀스 구조로 자동 매칭됩니다.</span>
+          </div>
+        </div>
+        <button id="btnTplClose" class="btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="templateList" class="template-list"></div>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-actions">
+          <div class="modal-btn-group">
+            <input id="tplImportInput" type="file" accept=".json" class="hidden" />
+            <button id="btnTplImport" type="button">JSON 불러오기</button>
+            <button id="btnTplExport" type="button">JSON 내보내기</button>
+          </div>
+          <button id="btnTplDone" type="button" class="btn-primary">닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastStack" class="toast-stack"></div>
+  <script>
+{{SCRIPTS}}
+  </script>
+</body>
+</html>

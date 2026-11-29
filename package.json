@@ -1,0 +1,11 @@
+{
+  "name": "cylindrical-battery-cycle-dashboard",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Zero-dependency local single-HTML dashboard for cylindrical Li-ion battery cycle evaluation",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node tests/verify-dist.js",
+    "check": "node build.js && node tests/verify-dist.js"
+  }
+}

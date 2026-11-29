@@ -1,0 +1,26 @@
+# Raw & test battery data files (prevent accidental commit of confidential data)
+*.csv
+*.CSV
+*.txt
+*.TXT
+*.cyc
+*.CYC
+*.cts
+*.CTS
+*.xlsx
+*.xls
+*.tsv
+*.zip
+
+# Legacy v1 archive (keep locally only; track v2 bundle for deployment)
+dist/cycle-dashboard-v1.html
+
+# OS, editor, and temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.bak
+.vscode/
+node_modules/
