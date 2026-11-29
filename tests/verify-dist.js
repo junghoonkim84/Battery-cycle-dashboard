@@ -74,7 +74,7 @@ const CD = sandbox.window.CycleDashboard;
 
 assert(BI && BI.version && BI.builtAt && BI.rulesHash, 'CYCLE_BUILD_INFO missing');
 assert(CR && CR.parserSchemas && CR.patternRules && CR.metricFormulas && CR.chartPresets, 'CYCLE_RULES registry incomplete');
-assert(CD && CD.DataUtils && CD.CsvParser && CD.PatternAnalyzer && CD.TemplateMatcher && CD.CycleAggregator && CD.ChartRenderer && CD.UiController, 'CycleDashboard modules incomplete');
+assert(CD && CD.DataUtils && CD.CsvParser && CD.PatternAnalyzer && CD.TemplateMatcher && CD.CycleAggregator && CD.CycParser && CD.FilePairer && CD.ChartRenderer && CD.ProjectManager && CD.UiController, 'CycleDashboard modules incomplete');
 console.log(`[PASS] Bundle initialized cleanly (v${BI.version}, rulesHash=${BI.rulesHash})`);
 
 // 2. Sentinel, Duration & CP949/EUC-KR decoding
@@ -235,7 +235,7 @@ const makeMockCtx = (drawLog) => ({
   arc: () => drawLog.arcs.push(drawLog.fillStyle),
   fill: () => {},
   stroke: () => drawLog.strokes.push(drawLog.strokeStyle),
-  fillText: (txt) => drawLog.texts.push({ txt, fillStyle: drawLog.fillStyle, font: drawLog.font }),
+  fillText: (txt, x, y) => drawLog.texts.push({ txt, x, y, fillStyle: drawLog.fillStyle, font: drawLog.font }),
   translate: () => {},
   rotate: () => {},
   setLineDash: () => {},
@@ -267,7 +267,13 @@ assert.strictEqual(renderer.state.aspectRatio, '4:3');
 
 assert(CR.chartPresets.AXIS_TITLE_PRESETS?.en_short && CR.chartPresets.AXIS_TITLE_PRESETS?.en_full && CR.chartPresets.AXIS_TITLE_PRESETS?.ko, 'AXIS_TITLE_PRESETS must include en_short, en_full, ko');
 assert(CR.chartPresets.DEFAULT_CHART_STYLE?.y1 && CR.chartPresets.DEFAULT_CHART_STYLE?.y2, 'DEFAULT_CHART_STYLE missing');
-assert(CR.chartPresets.DEFAULT_LEGEND_CONFIG?.position === 'top', 'DEFAULT_LEGEND_CONFIG missing');
+assert(CR.chartPresets.DEFAULT_LEGEND_CONFIG?.position === 'inside-tr', 'DEFAULT_LEGEND_CONFIG.position must be inside-tr');
+assert.strictEqual(
+  CD.DataUtils.ENGINEERING_PALETTE.slice(0, 5).join(','),
+  '#111827,#DC2626,#2563EB,#16A34A,#EA580C',
+  'Default palette must start with Black/Red/Blue/Green/Orange'
+);
+assert(Array.isArray(CR.chartPresets.quickColorSwatches) && CR.chartPresets.quickColorSwatches.length >= 8, 'quickColorSwatches missing');
 
 const viewRetEng = { xAxis: 'totalCycle', y1Metric: 'retention_init', y1Unit: 'energy', y1Basis: 'discharge', y2Metric: 'dcir', xMin: null, xMax: null, y1Min: null, y1Max: null, y2Min: null, y2Max: null };
 assert.strictEqual(
@@ -343,12 +349,377 @@ assert(drawLog.texts.some(t => t.txt === 'Ref Cell 1'), 'Custom cell legend labe
 assert(drawLog.texts.some(t => t.txt === 'Ref Check'), 'Custom RPT legend label must render');
 assert(drawLog.texts.some(t => t.txt === 'Cell DCIR'), 'Custom Y2 legend label must render');
 
+mockCanvas.parentElement.clientWidth = 320;
+mockCanvas.parentElement.clientHeight = 240;
 drawLog.texts.length = 0;
-const expCanvas = renderer.render(3);
-assert(expCanvas && expCanvas.width === 2400 && expCanvas.height === 1800, '3x export canvas must scale properly');
+const expNarrow = renderer.render(3);
+
+mockCanvas.parentElement.clientWidth = 1600;
+mockCanvas.parentElement.clientHeight = 900;
+drawLog.texts.length = 0;
+const expWide = renderer.render(3);
+
+assert(expNarrow && expWide && expNarrow.width === expWide.width && expNarrow.height === expWide.height, '3x export size must be identical regardless of browser window size');
 assert(drawLog.texts.some(t => t.txt === 'Ref Cell 1') && drawLog.texts.some(t => t.txt === 'Cell DCIR'), '3x export must keep custom legend text');
+
+// Verify multi-row top external legend never clips above canvas (y >= 8)
+const dsMany = [0, 1, 2, 3, 4].map(i => ({ ...dsA, id: `c_${i}`, displayName: `Long_Cell_Sample_Name_${i}` }));
+drawLog.texts.length = 0;
+renderer.setData(dsMany, { ...viewCapSpec, y2Metric: 'dcir' }, '4:3', null, null, {
+  axisTitlePreset: 'en_short',
+  axisTitles: {},
+  style: CR.chartPresets.DEFAULT_CHART_STYLE,
+  legend: { visible: true, position: 'top', fontSize: 12, showY2Prefix: true, customLabels: {} },
+  typography: CR.chartPresets.DEFAULT_TYPOGRAPHY
+});
+const expTopLegend = renderer.render(3);
+assert(expTopLegend && expTopLegend.height > expNarrow.height, 'Multi-row top legend export must expand top padding cleanly');
+assert(drawLog.texts.filter(t => t.txt.startsWith('Long_Cell')).every(t => t.y >= 8), 'Top legend labels must not clip at top edge');
 
 assert.strictEqual(windowListeners.get('mouseup')?.size, 1);
 renderer.destroy();
 assert.strictEqual(windowListeners.get('mouseup')?.size, 0);
 console.log('[PASS] Auto-axis rules, typography, custom legend labels, 3x export, and destroy() verified');
+
+// 9. ProjectManager (.cdat) serialization & deserialization round-trip integrity
+const PM = CD.ProjectManager;
+assert.strictEqual(PM.SCHEMA_ID, 'pne-cycle-project-v2');
+assert.strictEqual(PM.getFolderDisplayName(), '미지정 (다운로드 방식)');
+
+const sampleUiState = {
+  gridMode: '2x2',
+  syncXAxis: true,
+  commonSpecCap: 5.5,
+  commonSpecEng: 20.0,
+  eolEnabled: true,
+  eolValue: 80,
+  defaultAxisTitlePreset: 'en_short',
+  defaultTypography: { axisTitleSize: 14, axisTickSize: 12 },
+  defaultLegendFontSize: 11,
+  activeChartId: 'chart_rt_1',
+  datasets: [{
+    id: 'cell_rt_1',
+    displayName: 'Cell #RT',
+    color: '#DC2626',
+    parsed: { fileName: 'Original_StepEnd.csv', fileSize: 123456, rows: [{ raw: 'must_strip' }] },
+    cycles: [{ cycleNo: 1, steps: [] }],
+    config: analyzedA.config,
+    records: recordsA,
+    linkedFiles: {
+      stepEndFileName: 'Original_StepEnd.csv',
+      stepEndFileSize: 123456,
+      cycFileName: null,
+      cycFileSize: null
+    }
+  }],
+  charts: [{
+    id: 'chart_rt_1',
+    title: 'Life & DCIR',
+    cellIds: ['cell_rt_1', 'dangling_id'],
+    aspectRatio: '16:9',
+    axisTitlePreset: 'ko',
+    axisTitles: { x: 'Cycle (N)', y1: 'Retention (%)', y2: '' },
+    style: {
+      y1: { lineStyle: 'solid', lineWidth: 2.2, marker: 'square', markerSize: 4 },
+      y2: { lineStyle: 'dotted', lineWidth: 1.8, marker: 'none', markerSize: 3, colorMode: 'custom', customColor: '#2563EB' }
+    },
+    legend: {
+      visible: true,
+      position: 'inside-br',
+      fontSize: 11,
+      showY2Prefix: false,
+      customLabels: { cell_rt_1: 'Cell #RT Custom', __y2: 'DCIR' }
+    },
+    typography: { axisTitleSize: 14, axisTickSize: 12 },
+    kpiCollapsed: true,
+    view: { ...viewCapSpec, y2Metric: 'dcir' }
+  }]
+};
+
+const serialized = PM.serializeProject(sampleUiState, BI);
+assert.strictEqual(serialized.schema, 'pne-cycle-project-v2');
+assert.strictEqual(serialized.appVersion, BI.version);
+assert.strictEqual(serialized.rulesHash, BI.rulesHash);
+const jsonStr = JSON.stringify(serialized);
+assert(!jsonStr.includes('must_strip'), 'Raw CSV rows must NOT be serialized into .cdat');
+assert.strictEqual(serialized.datasets[0].linkedFiles.stepEndFileName, 'Original_StepEnd.csv');
+assert.strictEqual(serialized.datasets[0].linkedFiles.stepEndFileSize, 123456);
+
+const restored = PM.deserializeProject(jsonStr);
+assert.strictEqual(restored.workspace.gridMode, '2x2');
+assert.strictEqual(restored.workspace.eolEnabled, true);
+assert.strictEqual(restored.datasets.length, 1);
+assert.strictEqual(restored.datasets[0].cycles, null);
+assert.strictEqual(restored.datasets[0].parsed.fromProject, true);
+assert.strictEqual(restored.datasets[0].records.length, recordsA.length);
+assert.strictEqual(restored.charts[0].cellIds.join(','), 'cell_rt_1', 'Dangling cellIds must be stripped');
+assert.strictEqual(restored.charts[0].style.y2.customColor, '#2563EB');
+assert.strictEqual(restored.charts[0].legend.customLabels.cell_rt_1, 'Cell #RT Custom');
+
+// Restored dataset renders cleanly without raw CSV
+const restoredRenderer = new CD.ChartRenderer(mockCanvas, {}, () => {});
+drawLog.texts.length = 0;
+restoredRenderer.setData(restored.datasets, restored.charts[0].view, restored.charts[0].aspectRatio, null, null, restored.charts[0]);
+const restoredExport = restoredRenderer.render(3);
+assert(restoredExport && restoredExport.width > 0 && drawLog.texts.some(t => t.txt === 'Cell #RT Custom'), 'Restored .cdat dataset must render & export cleanly');
+restoredRenderer.destroy();
+
+// Partial legacy/incomplete project fallback & invalid schema rejection
+const partial = PM.deserializeProject({
+  schema: 'pne-cycle-project-v1',
+  datasets: [{ id: 'c1', displayName: 'Partial', records: recordsA }],
+  charts: [{ id: 'ch1', cellIds: ['c1'] }]
+});
+assert.strictEqual(partial.charts[0].aspectRatio, '4:3');
+assert.strictEqual(partial.charts[0].legend.position, 'inside-tr');
+assert.throws(() => PM.deserializeProject('{"schema":"unknown-schema","datasets":[],"charts":[]}'), /지원하지 않는/);
+console.log('[PASS] ProjectManager (.cdat) round-trip serialization, restore render, and schema validation verified');
+
+// 10. CycParser (.cyc 120B binary streaming indexer & on-demand slicer)
+(async () => {
+  const CP = CD.CycParser;
+  const H = 480;
+  const R = 120;
+  const T = 44;
+  const totalRecs = 2500; // 3 steps: [0..499 CHARGE], [500..1999 DISCHARGE], [2000..2499 REST]
+  const buf = new ArrayBuffer(H + totalRecs * R + T);
+  const view = new DataView(buf);
+
+  for (let i = 0; i < totalRecs; i++) {
+    const base = H + i * R;
+    let stepTime, v, cur, cap, wh, temp;
+    if (i < 500) {
+      stepTime = i * 2;
+      v = 3.2 + (i / 499) * 1.0;
+      cur = 5.0;
+      cap = (i / 499) * 5.2;
+      wh = cap * 3.8;
+      temp = 26.0 + (i / 499) * 3.0;
+    } else if (i < 2000) {
+      const local = i - 500;
+      stepTime = local * 1.5;
+      v = 4.18 - (local / 1499) * 1.6;
+      if (local === 300) v = 2.15; // sharp min voltage peak
+      if (local === 900) v = 4.35; // sharp max voltage peak
+      cur = -10.0;
+      cap = (local / 1499) * 5.4;
+      wh = cap * 3.6;
+      temp = 28.0 + (local / 1499) * 8.0;
+      if (local === 100) temp = NaN; // NaN defense
+      if (local === 200) { cap = 1.5e12; wh = 1.5e12; } // Sentinel defense
+      if (local === 201) wh = NaN; // Trigger fallback offset 92
+    } else {
+      const local = i - 2000;
+      stepTime = local * 1.0;
+      v = 2.95 + (local / 499) * 0.15;
+      cur = 0.0;
+      cap = 0.0;
+      wh = 0.0;
+      temp = 27.5;
+    }
+
+    view.setFloat32(base + 48, stepTime, true);
+    view.setFloat32(base + 60, v, true);
+    view.setFloat32(base + 64, cur, true);
+    view.setFloat32(base + 68, cap, true);
+    view.setFloat32(base + 84, wh, true);
+    if (i === 700) {
+      view.setFloat32(base + 92, 1.5e12, true);
+      view.setFloat32(base + 96, 1.5e12, true);
+    } else if (i === 701) {
+      view.setFloat32(base + 92, 4.25, true);
+    }
+    view.setFloat32(base + 108, temp, true);
+    view.setFloat32(base + 112, 999.77, true); // forbidden equipment impedance offset
+  }
+
+  const cycBlob = new Blob([buf]);
+  cycBlob.name = 'Synthetic_Test.cyc';
+
+  const detected = await CP.detectProfile(cycBlob);
+  assert.strictEqual(detected.profile.id, 'pne_cyc_120b_h480');
+  assert.strictEqual(detected.totalRecords, totalRecs);
+  assert.strictEqual(CR.parserSchemas.binaryFormats.cyc120B.enabled, true);
+
+  const progressLog = [];
+  const indexed = await CP.indexFile(cycBlob, (pct) => progressLog.push(pct));
+  assert.strictEqual(indexed.totalRecords, totalRecs);
+  assert.strictEqual(indexed.stepRanges.length, 3, 'Must detect 3 step resets');
+  assert.strictEqual(
+    Array.from(indexed.stepRanges, s => `${s.stepIndex}:${s.startRecord}-${s.endRecord}:${s.kind}`).join(','),
+    '1:0-499:CHARGE,2:500-1999:DISCHARGE,3:2000-2499:REST'
+  );
+  assert.strictEqual(progressLog[progressLog.length - 1], 100);
+
+  // Slice Step 2 (1500 records) downsampled to <= 200 points preserving endpoints & V peaks
+  const sliced = await CP.readRange(cycBlob, 500, 1999, { maxPoints: 200, profile: detected.profile });
+  assert(sliced.length <= 200 && sliced.length >= 10, `Unexpected decimated length: ${sliced.length}`);
+  assert(Math.abs(sliced[0].timeSec - 0) < 1e-6, 'Must preserve start endpoint');
+  assert(Math.abs(sliced[sliced.length - 1].timeSec - 1499 * 1.5) < 1e-3, 'Must preserve end endpoint');
+  assert(sliced.some(p => Math.abs((p.voltage ?? 0) - 2.15) < 1e-4), 'Min-Max decimation must preserve min voltage peak');
+  assert(sliced.some(p => Math.abs((p.voltage ?? 0) - 4.35) < 1e-4), 'Min-Max decimation must preserve max voltage peak');
+  assert(!('impedance' in sliced[0]) && !('dcir' in sliced[0]), 'Offset 112 impedance must never be exposed');
+
+  // Verify exact NaN / Sentinel -> null conversion & wattHour fallback offset on non-decimated sub-slice
+  const exactCheck = await CP.readRange(cycBlob, 600, 705, { maxPoints: 500, profile: detected.profile });
+  assert.strictEqual(exactCheck[0].temp, null, 'NaN temp must become null');
+  assert.strictEqual(exactCheck[100].capacity, null, 'Sentinel >1e10 capacity must become null');
+  assert.strictEqual(exactCheck[100].wattHour, null, 'Sentinel >1e10 wattHour must become null');
+  assert(Math.abs(exactCheck[101].wattHour - 4.25) < 1e-4, 'Fallback offset 92 wattHour must decode when 84 is NaN');
+
+  // Invalid / mismatched binary must reject cleanly
+  const badBlob = new Blob([new ArrayBuffer(512)]);
+  await assert.rejects(() => CP.detectProfile(badBlob), /불일치/);
+
+  console.log('[PASS] CycParser (.cyc 120B) profile detection, chunk indexing, Min-Max decimation, and Sentinel/112 exclusion verified');
+
+  // 11. FilePairer: filename auto-pairing, step boundary mapping, and physical cross-validation
+  const FP = CD.FilePairer;
+  const mockPairInputs = [
+    { name: 'M01Ch009_StepEnd.csv' },
+    { name: 'CellB-stepend.txt' },
+    { name: 'M01Ch009.cyc' },
+    { name: 'Solo_StepEnd.csv' },
+    { name: 'CellB.CYC' },
+    { name: 'Orphan.cyc' }
+  ];
+  const paired = FP.pairFiles(mockPairInputs);
+  assert.strictEqual(paired.pairs.length, 2, 'Must pair 2 CSV+CYC pairs');
+  assert.strictEqual(Array.from(paired.pairs, p => p.key).join(','), 'm01ch009,cellb');
+  assert.strictEqual(paired.pairs[0].csvFile.name, 'M01Ch009_StepEnd.csv');
+  assert.strictEqual(paired.pairs[0].cycFile.name, 'M01Ch009.cyc');
+  assert.strictEqual(paired.csvOnly.length, 1);
+  assert.strictEqual(paired.csvOnly[0].name, 'Solo_StepEnd.csv');
+  assert.strictEqual(paired.cycOnly.length, 1);
+  assert.strictEqual(paired.cycOnly[0].name, 'Orphan.cyc');
+  assert.strictEqual(FP.isMatchingFileName('M01Ch009_StepEnd.csv', 'M01Ch009.cyc'), true);
+  assert.strictEqual(FP.isMatchingFileName('M01Ch009_StepEnd.csv', 'M01Ch010.cyc'), false);
+
+  const syntheticCycles = [
+    {
+      totalCycle: 1,
+      curCycle: 1,
+      rows: [
+        { totalCycle: 1, curCycle: 1, stepNo: 1, stepKind: 'CHARGE', stepTimeSec: 1200, voltage: 4.20, current: 2.50 },
+        { totalCycle: 1, curCycle: 1, stepNo: 2, stepKind: 'REST', stepTimeSec: 600, voltage: 4.18, current: 0.00 },
+        { totalCycle: 1, curCycle: 1, stepNo: 3, stepKind: 'DISCHARGE', stepTimeSec: 1800, voltage: 3.00, current: -2.50 }
+      ]
+    },
+    {
+      totalCycle: 2,
+      curCycle: 2,
+      rows: [
+        { totalCycle: 2, curCycle: 2, stepNo: 1, stepKind: 'CHARGE', stepTimeSec: 1180, voltage: 4.20, current: 2.50 },
+        { totalCycle: 2, curCycle: 2, stepNo: 2, stepKind: 'REST', stepTimeSec: 600, voltage: 4.17, current: 0.00 },
+        { totalCycle: 2, curCycle: 2, stepNo: 3, stepKind: 'DISCHARGE', stepTimeSec: 1790, voltage: 3.01, current: -2.50 }
+      ]
+    }
+  ];
+
+  const syntheticRanges = [
+    { stepIndex: 1, startRecord: 0, endRecord: 99, kind: 'CHARGE', endTimeSec: 1200, endVoltage: 4.198, endCurrent: 2.50 },
+    { stepIndex: 2, startRecord: 100, endRecord: 149, kind: 'REST', endTimeSec: 600, endVoltage: 4.181, endCurrent: 0.00 },
+    { stepIndex: 3, startRecord: 150, endRecord: 299, kind: 'DISCHARGE', endTimeSec: 1800, endVoltage: 3.005, endCurrent: -2.50 },
+    { stepIndex: 4, startRecord: 300, endRecord: 399, kind: 'CHARGE', endTimeSec: 1180, endVoltage: 4.201, endCurrent: 2.49 },
+    { stepIndex: 5, startRecord: 400, endRecord: 449, kind: 'REST', endTimeSec: 600, endVoltage: 4.169, endCurrent: 0.01 },
+    { stepIndex: 6, startRecord: 450, endRecord: 599, kind: 'DISCHARGE', endTimeSec: 1790, endVoltage: 3.012, endCurrent: -2.51 }
+  ];
+
+  const mappedExact = FP.mapStepsToCyc(syntheticCycles, { stepRanges: syntheticRanges });
+  assert.strictEqual(mappedExact.validation.status, 'verified');
+  assert.strictEqual(mappedExact.validation.matchedSteps, 6);
+  assert.strictEqual(mappedExact.validation.totalCsvSteps, 6);
+  assert(mappedExact.validation.voltageMaxDiff !== null && mappedExact.validation.voltageMaxDiff <= 0.05);
+  assert.strictEqual(mappedExact.byTotalCycle[1].startRecord, 0);
+  assert.strictEqual(mappedExact.byTotalCycle[1].endRecord, 299);
+  assert.strictEqual(mappedExact.byTotalCycle[1].steps.length, 3);
+  assert.strictEqual(mappedExact.byTotalCycle[2].startRecord, 300);
+  assert.strictEqual(mappedExact.byTotalCycle[2].endRecord, 599);
+  assert.strictEqual(mappedExact.byCurCycle[2].endRecord, 599);
+
+  // Slight step count difference (+1 extra trailing .cyc step) must still recover & verify cleanly
+  const extraTrailingRanges = syntheticRanges.concat([
+    { stepIndex: 7, startRecord: 600, endRecord: 620, kind: 'REST', endTimeSec: 20, endVoltage: 3.05, endCurrent: 0.0 }
+  ]);
+  const mappedExtra = FP.mapStepsToCyc(syntheticCycles, { stepRanges: extraTrailingRanges });
+  assert.strictEqual(mappedExtra.validation.status, 'verified');
+  assert.strictEqual(mappedExtra.validation.matchedSteps, 6);
+  assert.strictEqual(mappedExtra.byTotalCycle[2].endRecord, 599);
+
+  // Corrupted voltages (+1.5V) must flag mismatch
+  const corruptedRanges = syntheticRanges.map(r => Object.assign({}, r, { endVoltage: r.endVoltage + 1.5 }));
+  const mappedCorrupted = FP.mapStepsToCyc(syntheticCycles, { stepRanges: corruptedRanges });
+  assert.strictEqual(mappedCorrupted.validation.status, 'mismatch');
+  assert(mappedCorrupted.validation.voltageMaxDiff >= 1.4, 'Voltage mismatch diff must exceed 1.4V');
+
+  console.log('[PASS] FilePairer (.csv <-> .cyc pairing, step boundary mapping, and physical cross-validation) verified');
+
+  // 12. Step 2-1B-3 UI & .cdat auto-reconnect integration checks
+  assert(html.includes('accept=".csv,.txt,.cyc"'), 'csvFileInput must accept .csv,.txt,.cyc');
+  assert(html.includes('id="linkCsvFileInput"'), 'linkCsvFileInput must exist in HTML');
+  assert(html.includes('id="linkCycFileInput"'), 'linkCycFileInput must exist in HTML');
+  assert(html.includes('+ 데이터 추가 (CSV / .cyc)'), 'Add files button label must be updated');
+  assert(html.includes('StepEnd.csv 또는 .cyc 파일을 여기에 드롭하세요'), 'Dropzone headline must mention .cyc');
+  assert(typeof CD.UiController.attachAndIndexCyc === 'function', 'UiController.attachAndIndexCyc missing');
+  assert(typeof CD.UiController.autoReconnectCycFromWorkFolder === 'function', 'UiController.autoReconnectCycFromWorkFolder missing');
+
+  // Functional probe: attachAndIndexCyc + autoReconnectCycFromWorkFolder against synthetic cycBlob
+  const dsStub = {
+    id: 'ds_probe_1',
+    displayName: 'ProbeCell',
+    color: '#111827',
+    records: [],
+    cycles: null,
+    linkedFiles: {
+      stepEndFileName: null,
+      stepEndFileSize: null,
+      cycFileName: 'Synthetic_Test.cyc',
+      cycFileSize: null
+    },
+    cycState: null
+  };
+  const toastLog = [];
+  const uiProbe = Object.create(CD.UiController);
+  uiProbe.dom = { cellList: null };
+  uiProbe.state = {
+    datasets: [dsStub],
+    charts: [],
+    selectedDatasetId: 'ds_probe_1'
+  };
+  uiProbe.renderCellList = () => {};
+  uiProbe.renderSelectedPatternCard = () => {};
+  uiProbe.showToast = (msg, type) => toastLog.push({ msg, type });
+
+  const attachedOk = await uiProbe.attachAndIndexCyc(dsStub, cycBlob);
+  assert.strictEqual(attachedOk, true, 'attachAndIndexCyc must succeed on valid cycBlob');
+  assert.strictEqual(dsStub.cycState.status, 'ready');
+  assert.strictEqual(dsStub.cycState.index.stepRanges.length, 3);
+  assert.strictEqual(dsStub.linkedFiles.cycFileName, 'Synthetic_Test.cyc');
+
+  // Reset cycState to simulate .cdat restore and test autoReconnectCycFromWorkFolder
+  dsStub.cycState = null;
+  const prevDirHandle = CD.ProjectManager.state.dirHandle;
+  const prevFolderName = CD.ProjectManager.state.folderName;
+  try {
+    CD.ProjectManager.state.folderName = 'MockWorkFolder';
+    CD.ProjectManager.state.dirHandle = {
+      queryPermission: async () => 'granted',
+      values: async function* () {
+        yield { kind: 'file', name: 'Synthetic_Test.cyc', getFile: async () => cycBlob };
+      }
+    };
+    const reconnected = await uiProbe.autoReconnectCycFromWorkFolder();
+    assert.strictEqual(reconnected, 1, 'autoReconnectCycFromWorkFolder must reconnect 1 matching .cyc');
+    assert.strictEqual(dsStub.cycState.status, 'ready');
+    assert.strictEqual(dsStub.cycState.index.stepRanges.length, 3);
+    assert(toastLog.some(t => t.msg.includes('자동 재연결')), 'Auto-reconnect toast must be emitted');
+  } finally {
+    CD.ProjectManager.state.dirHandle = prevDirHandle;
+    CD.ProjectManager.state.folderName = prevFolderName;
+  }
+
+  console.log('[PASS] Step 2-1B-3 UI integration (.cyc input/badges, attachAndIndexCyc, .cdat folder auto-reconnect) verified');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

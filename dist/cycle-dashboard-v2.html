@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>원통형 전지 Cycle 평가 대시보드 (Level 1 · v2)</title>
-  <!-- Built by build.js | v2.0.0 | 2026-11-29T06:58:46.142Z | rulesHash=761c52a4dcd8 -->
+  <!-- Built by build.js | v2.0.0 | 2026-11-29T13:12:05.745Z | rulesHash=db7e24d77d37 -->
   <style>
     :root {
       --font-ui: 'Noto Sans KR', 'Roboto Condensed', 'Malgun Gothic', 'Segoe UI', sans-serif;
@@ -295,9 +295,55 @@
       min-height: 0;
       display: flex;
       padding: 10px;
-      gap: 10px;
+      gap: 0;
       background: var(--bg-chrome);
       overflow: hidden;
+    }
+
+    .panel-resizer {
+      width: 10px;
+      flex-shrink: 0;
+      cursor: col-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      position: relative;
+    }
+
+    .panel-resizer::after {
+      content: "";
+      width: 3px;
+      height: 36px;
+      border-radius: 999px;
+      background: #CBD5E1;
+      opacity: 0.45;
+      transition: opacity 0.14s ease, background-color 0.14s ease, height 0.14s ease;
+    }
+
+    .panel-resizer:hover::after,
+    .panel-resizer.dragging::after {
+      opacity: 1;
+      height: 56px;
+      background: #475569;
+    }
+
+    .panel-resizer.disabled {
+      pointer-events: none;
+      cursor: default;
+    }
+
+    .panel-resizer.disabled::after {
+      opacity: 0;
+    }
+
+    body.panel-resizing {
+      cursor: col-resize !important;
+      user-select: none !important;
+    }
+
+    body.panel-resizing .side-panel {
+      transition: none !important;
     }
 
     .panel-card {
@@ -741,6 +787,106 @@
       border-radius: 2px;
     }
 
+    .cell-color-btn {
+      width: 19px;
+      height: 19px;
+      padding: 0 !important;
+      border: 1.5px solid rgba(15, 23, 42, 0.25);
+      border-radius: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1.5px #FFFFFF;
+    }
+
+    .cell-color-btn:hover {
+      border-color: var(--primary);
+      transform: scale(1.06);
+    }
+
+    .color-popover {
+      position: fixed;
+      z-index: 220;
+      width: 196px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      box-shadow: var(--shadow-md);
+      padding: 8px 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .color-popover.open {
+      display: flex;
+    }
+
+    .color-pop-head {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+
+    .color-swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .color-swatch-btn {
+      width: 28px;
+      height: 22px;
+      padding: 0 !important;
+      border-radius: 4px;
+      border: 1.5px solid rgba(15, 23, 42, 0.18);
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .color-swatch-btn:hover {
+      transform: scale(1.08);
+      border-color: #0F172A;
+    }
+
+    .color-swatch-btn.active {
+      box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px var(--primary);
+    }
+
+    .color-pop-rgb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .color-pop-rgb-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .color-pop-rgb-ctrl input[type="color"] {
+      width: 28px;
+      height: 22px;
+      padding: 1px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: #FFFFFF;
+      cursor: pointer;
+    }
+
+    .color-pop-hex {
+      font-family: var(--font-num);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
     .cell-name-input {
       flex: 1;
       min-width: 0;
@@ -763,6 +909,73 @@
       display: inline-flex;
       align-items: center;
       gap: 2px;
+    }
+
+    .cell-link-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .cell-link-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .cell-link-badge.linked {
+      background: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+    }
+
+    .cell-link-badge.warn {
+      background: #FFFBEB;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+    }
+
+    .cell-link-badge.danger {
+      background: #FFF1F2;
+      color: #BE123C;
+      border: 1px solid #FECDD3;
+    }
+
+    .cell-link-badge.indexing {
+      background: #EFF6FF;
+      color: #1D4ED8;
+      border: 1px solid #BFDBFE;
+      font-family: var(--font-num);
+    }
+
+    .cell-link-btn {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px !important;
+      border-radius: 4px !important;
+      border: 1px dashed var(--border-strong) !important;
+      background: #FFFFFF !important;
+      color: var(--text-secondary) !important;
+      cursor: pointer;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .cell-link-btn:hover {
+      border-color: var(--primary) !important;
+      color: var(--primary) !important;
+      background: #F8FAFC !important;
     }
 
     /* Right Panel Tabs */
@@ -1229,8 +1442,10 @@
 
     .font-popover-foot {
       display: flex;
-      justify-content: flex-end;
-      padding-top: 4px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 5px;
       border-top: 1px dashed var(--border);
     }
 
@@ -1973,6 +2188,125 @@
       margin-top: 2px;
     }
 
+    /* Work Folder Bar & Project (.cdat) Modals */
+    .work-folder-bar {
+      background: #F4F7FA;
+      border: 1px solid #DCE3EC;
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .work-folder-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 1px;
+    }
+
+    .work-folder-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .work-folder-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .work-folder-name.empty {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .modal-dialog.modal-sm {
+      max-width: 460px;
+    }
+
+    .work-folder-guide p {
+      margin: 0 0 8px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      line-height: 1.5;
+    }
+
+    .work-folder-guide p.work-folder-sub {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .save-proj-note {
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .project-file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .project-file-row {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .project-file-row:hover {
+      border-color: var(--primary);
+      background: #F8FAFC;
+    }
+
+    .project-file-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 2px;
+    }
+
+    .project-file-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .project-file-meta {
+      font-family: var(--font-num);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .pat-linked-note {
+      margin-top: 2px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
     /* Toast */
     .toast-stack {
       position: fixed;
@@ -2058,6 +2392,13 @@
           <span id="headerStatusDot" class="header-status-dot"></span>
           <span id="headerStatusText">로드된 셀 0개</span>
         </span>
+        <input id="projectFileInput" type="file" accept=".cdat,.json" class="hidden" />
+        <button id="btnOpenProject" type="button" title="저장된 프로젝트(.cdat) 불러오기">
+          프로젝트 열기
+        </button>
+        <button id="btnSaveProject" type="button" class="btn-primary" title="현재 작업 상태와 차트를 프로젝트(.cdat)로 저장">
+          프로젝트 저장
+        </button>
         <button id="btnManageTemplates" type="button" title="저장된 구조 시그니처 템플릿 관리">
           템플릿 관리
         </button>
@@ -2080,15 +2421,26 @@
         </div>
 
         <div class="panel-body">
+          <!-- Work Folder Status Bar -->
+          <div class="work-folder-bar" title="프로젝트(.cdat) 저장 및 불러오기에 사용할 기본 작업 폴더">
+            <div class="work-folder-info">
+              <span class="work-folder-label">작업 폴더</span>
+              <span id="workFolderName" class="work-folder-name">미지정 (다운로드 방식)</span>
+            </div>
+            <button id="btnSelectWorkFolder" type="button" class="btn-xs">폴더 지정</button>
+          </div>
+
           <!-- 1. Data Input -->
           <section class="ctrl-section sec-teal">
             <div class="ctrl-section-head">
               <span class="ctrl-section-head-title">1. 원본 데이터 입력</span>
             </div>
             <div class="ctrl-section-body">
-              <input id="csvFileInput" type="file" accept=".csv,.txt" multiple class="hidden" />
-              <button id="btnAddFiles" type="button" class="btn-primary" style="width:100%;" title="PNE StepEnd.csv 파일 불러오기">
-                + StepEnd.csv 추가
+              <input id="csvFileInput" type="file" accept=".csv,.txt,.cyc" multiple class="hidden" />
+              <input id="linkCsvFileInput" type="file" accept=".csv,.txt" class="hidden" />
+              <input id="linkCycFileInput" type="file" accept=".cyc" class="hidden" />
+              <button id="btnAddFiles" type="button" class="btn-primary" style="width:100%;" title="PNE StepEnd.csv 또는 .cyc 파일 불러오기">
+                + 데이터 추가 (CSV / .cyc)
               </button>
               <button id="btnLeftTemplates" type="button" class="btn-sm" style="width:100%;" title="구조 시그니처 템플릿 관리 및 JSON 내보내기/불러오기">
                 패턴 템플릿 관리
@@ -2104,7 +2456,7 @@
             </div>
             <div class="ctrl-section-body">
               <div id="cellList" class="cell-list">
-                <div class="cell-empty-note">StepEnd.csv 파일을 추가하거나 중앙 그래프 상자에 드래그 앤 드롭하세요.</div>
+                <div class="cell-empty-note">StepEnd.csv 또는 .cyc 파일을 추가하거나 중앙 그래프 상자에 드래그 앤 드롭하세요.</div>
               </div>
             </div>
           </section>
@@ -2160,6 +2512,8 @@
           </button>
         </div>
       </aside>
+
+      <div id="leftResizer" class="panel-resizer" role="separator" aria-orientation="vertical" title="드래그하여 좌측 패널 너비 조절 (더블클릭: 기본값)"></div>
 
       <!-- Center Boxed Panel: Chart Workspace -->
       <section id="centerPanel" class="panel-card center-panel">
@@ -2227,6 +2581,8 @@
           <div id="sharedKpiBody" class="shared-kpi-body"></div>
         </div>
       </section>
+
+      <div id="rightResizer" class="panel-resizer" role="separator" aria-orientation="vertical" title="드래그하여 우측 패널 너비 조절 (더블클릭: 기본값)"></div>
 
       <!-- Right Boxed Panel: Active Chart Properties -->
       <aside id="rightPanel" class="panel-card side-panel right-panel">
@@ -2528,7 +2884,7 @@
                         <option value="custom">Y2 전용 색상</option>
                       </select>
                     </div>
-                    <input id="y2CustomColorInput" type="color" value="#BE123C" class="y2-color-picker" title="Y2 전용 색상 선택" />
+                    <input id="y2CustomColorInput" type="color" list="mainColorDatalist" value="#BE123C" class="y2-color-picker" title="Y2 전용 색상 선택" />
                   </div>
                 </div>
               </div>
@@ -2557,11 +2913,11 @@
                   <div class="inline-field">
                     <label for="legendPositionSelect">위치</label>
                     <select id="legendPositionSelect">
+                      <option value="inside-tr" selected>차트 우상(내부)</option>
+                      <option value="inside-tl">차트 좌상(내부)</option>
+                      <option value="inside-br">차트 우하(내부)</option>
+                      <option value="inside-bl">차트 좌하(내부)</option>
                       <option value="top">차트 상단(외부)</option>
-                      <option value="inside-tr">플롯 내부 우상</option>
-                      <option value="inside-tl">플롯 내부 좌상</option>
-                      <option value="inside-br">플롯 내부 우하</option>
-                      <option value="inside-bl">플롯 내부 좌하</option>
                     </select>
                   </div>
                 </div>
@@ -2586,8 +2942,8 @@
   <!-- Global Drag Drop Overlay -->
   <div id="dropOverlay" class="drop-overlay">
     <div class="drop-overlay-card">
-      <h3>StepEnd.csv 파일을 놓아 분석을 시작하세요</h3>
-      <p>여러 셀 CSV 파일을 동시에 드롭할 수 있습니다.</p>
+      <h3>StepEnd.csv 또는 .cyc 파일을 여기에 드롭하세요</h3>
+      <p>StepEnd.csv와 .cyc를 함께 드롭하면 자동 페어링되며, 단독 투입 후 나중에 추가 연결할 수 있습니다.</p>
     </div>
   </div>
 
@@ -2688,11 +3044,116 @@
     </div>
   </div>
 
+  <!-- Quick Color Picker Popover -->
+  <div id="colorPickerPopover" class="color-popover" role="dialog" aria-label="기본 및 RGB 색상 선택">
+    <div class="color-pop-head">기본 메인 색상</div>
+    <div id="colorPopSwatches" class="color-swatch-grid"></div>
+    <div class="color-pop-rgb-row">
+      <span>RGB 직접 선택</span>
+      <div class="color-pop-rgb-ctrl">
+        <span id="colorPopHexLabel" class="color-pop-hex">#111827</span>
+        <input id="colorPopRgbInput" type="color" list="mainColorDatalist" title="사용자 지정 RGB 색상 선택" />
+      </div>
+    </div>
+  </div>
+
+  <datalist id="mainColorDatalist">
+    <option value="#111827">검정</option>
+    <option value="#DC2626">빨강</option>
+    <option value="#2563EB">파랑</option>
+    <option value="#16A34A">초록</option>
+    <option value="#EA580C">주황</option>
+    <option value="#7C3AED">보라</option>
+    <option value="#0891B2">청록</option>
+    <option value="#64748B">회색</option>
+    <option value="#1E3A5F">남색</option>
+    <option value="#BE123C">자주</option>
+  </datalist>
+
+  <!-- Startup Work Folder Modal -->
+  <div id="workFolderModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>작업 폴더 지정</h3>
+          <div class="modal-meta">
+            <span>프로젝트(.cdat)를 직접 저장하고 불러올 기본 작업 폴더를 지정할 수 있습니다.</span>
+          </div>
+        </div>
+        <button id="btnFolderModalClose" class="btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="work-folder-guide">
+          <p>폴더를 선택하면 작업한 차트와 분석 결과를 <strong>.cdat 프로젝트 파일</strong>로 해당 폴더에 바로 저장하고 다시 열 수 있습니다.</p>
+          <p class="work-folder-sub">지정하지 않아도 브라우저 파일 다운로드/선택 방식으로 동일하게 저장 및 복원이 가능합니다.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-actions" style="justify-content:flex-end;">
+          <div class="modal-btn-group">
+            <button id="btnFolderLater" type="button">나중에 지정</button>
+            <button id="btnFolderPickNow" type="button" class="btn-primary">작업 폴더 선택</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Project Modal -->
+  <div id="saveProjectModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>프로젝트 저장 (.cdat)</h3>
+          <div id="saveProjectTargetHint" class="modal-meta"></div>
+        </div>
+        <button id="btnSaveProjClose" class="btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-row">
+          <label for="txtProjectFileName">프로젝트 파일명</label>
+          <input id="txtProjectFileName" type="text" placeholder="cycle-project.cdat" />
+        </div>
+        <div class="save-proj-note">원본 CSV 대용량 행은 제외하고, 정제된 사이클 요약 데이터·패턴·그래프 설정만 경량 저장합니다.</div>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-actions" style="justify-content:flex-end;">
+          <div class="modal-btn-group">
+            <button id="btnSaveProjCancel" type="button">취소</button>
+            <button id="btnSaveProjConfirm" type="button" class="btn-primary">저장</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Open Project From Folder Modal -->
+  <div id="openProjectModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>작업 폴더에서 프로젝트 열기</h3>
+          <div id="openProjectFolderMeta" class="modal-meta"></div>
+        </div>
+        <button id="btnOpenProjClose" class="btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="folderProjectList" class="project-file-list"></div>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-actions">
+          <button id="btnOpenProjBrowse" type="button">다른 파일 선택...</button>
+          <button id="btnOpenProjCancel" type="button">취소</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastStack" class="toast-stack"></div>
   <script>
     /* === Build Metadata === */
-    window.CYCLE_BUILD_INFO = {"version":"2.0.0","builtAt":"2026-11-29T06:58:46.142Z","rulesHash":"761c52a4dcd8"};
+    window.CYCLE_BUILD_INFO = {"version":"2.0.0","builtAt":"2026-11-29T13:12:05.745Z","rulesHash":"db7e24d77d37"};
 
     /* === src/rules/parser-schemas.js === */
     ((global) => {
@@ -2767,10 +3228,63 @@
         binaryFormats: {
           cyc120B: {
             id: 'pne_cyc_120b',
+            headerBytes: 480,
             recordBytes: 120,
-            enabled: false,
+            tailBytes: 44,
+            enabled: true,
             endianness: 'little',
-            notes: 'Level 2 time-series .cyc binary record schema slot'
+            excludedOffsets: [112],
+            cycProfiles: [
+              {
+                id: 'pne_cyc_120b_h480',
+                label: 'PNE .cyc 120B Float32 (Header 480B / Tail 44B)',
+                headerBytes: 480,
+                recordBytes: 120,
+                tailBytes: 44,
+                endianness: 'little',
+                excludedOffsets: [112],
+                fields: {
+                  stepTime: { offset: 48, type: 'float32', scale: 1 },
+                  voltage: { offset: 60, type: 'float32', scale: 1 },
+                  current: { offset: 64, type: 'float32', scale: 1 },
+                  capacity: { offset: 68, type: 'float32', scale: 1 },
+                  wattHour: { offset: 84, type: 'float32', scale: 1, fallbackOffsets: [92, 96] },
+                  temp: { offset: 108, type: 'float32', scale: 1 }
+                },
+                validation: {
+                  sampleRecords: 10,
+                  voltageRange: [0, 6],
+                  minActiveVoltage: 0.01,
+                  tempRange: [-40, 120],
+                  minStepTime: 0
+                }
+              },
+              {
+                id: 'pne_cyc_120b_h480_i32',
+                label: 'PNE .cyc 120B Int32 Micro-Unit (Header 480B / Tail 44B)',
+                headerBytes: 480,
+                recordBytes: 120,
+                tailBytes: 44,
+                endianness: 'little',
+                excludedOffsets: [112],
+                fields: {
+                  stepTime: { offset: 48, type: 'uint32', scale: 0.01 },
+                  voltage: { offset: 60, type: 'int32', scale: 1e-6 },
+                  current: { offset: 64, type: 'int32', scale: 1e-6 },
+                  capacity: { offset: 68, type: 'int32', scale: 1e-6 },
+                  wattHour: { offset: 84, type: 'int32', scale: 1e-6, fallbackOffsets: [92, 96] },
+                  temp: { offset: 108, type: 'int32', scale: 1e-3 }
+                },
+                validation: {
+                  sampleRecords: 10,
+                  voltageRange: [0, 6],
+                  minActiveVoltage: 0.01,
+                  tempRange: [-40, 120],
+                  minStepTime: 0
+                }
+              }
+            ],
+            notes: 'Level 2 time-series .cyc binary record schema (offset 112 Impedance excluded)'
           },
           cts172B: {
             id: 'pne_cts_172b',
@@ -2897,7 +3411,19 @@
 
       global.CYCLE_RULES.chartPresets = {
         schemaVersion: '2.0',
-        palette: ['#1E3A5F', '#0D9488', '#D97706', '#BE123C', '#475569', '#4338CA'],
+        palette: ['#111827', '#DC2626', '#2563EB', '#16A34A', '#EA580C', '#7C3AED', '#0891B2', '#64748B'],
+        quickColorSwatches: [
+          { hex: '#111827', name: '검정' },
+          { hex: '#DC2626', name: '빨강' },
+          { hex: '#2563EB', name: '파랑' },
+          { hex: '#16A34A', name: '초록' },
+          { hex: '#EA580C', name: '주황' },
+          { hex: '#7C3AED', name: '보라' },
+          { hex: '#0891B2', name: '청록' },
+          { hex: '#64748B', name: '회색' },
+          { hex: '#1E3A5F', name: '남색' },
+          { hex: '#BE123C', name: '자주' }
+        ],
         defaultAspectRatio: '4:3',
         defaultAxisTitlePreset: 'en_short',
 
@@ -2995,7 +3521,7 @@
 
         DEFAULT_LEGEND_CONFIG: {
           visible: true,
-          position: 'top',
+          position: 'inside-tr',
           fontSize: 11.5,
           showY2Prefix: true,
           customLabels: {}
@@ -3010,6 +3536,13 @@
           '1:1': 1,
           '4:3': 4 / 3,
           '16:9': 16 / 9
+        },
+
+        EXPORT_PLOT_SIZES: {
+          '4:3': { w: 520, h: 390 },
+          '1:1': { w: 440, h: 440 },
+          '16:9': { w: 576, h: 324 },
+          free: { w: 520, h: 390 }
         },
 
         aspectRatioOptions: [
@@ -3061,7 +3594,7 @@
 
       const DataUtils = {
         get ENGINEERING_PALETTE() {
-          return CHART_PRESETS.palette || ['#1E3A5F', '#0D9488', '#D97706', '#BE123C', '#475569', '#4338CA'];
+          return CHART_PRESETS.palette || ['#111827', '#DC2626', '#2563EB', '#16A34A', '#EA580C', '#7C3AED', '#0891B2', '#64748B'];
         },
 
         get SENTINEL_ABS_LIMIT() {
@@ -4274,6 +4807,668 @@
     })(typeof window !== 'undefined' ? window : globalThis);
 
 
+    /* === src/core/cyc-parser.js === */
+    ((global) => {
+      'use strict';
+
+      const RULES = global.CYCLE_RULES || {};
+      const PARSER_SCHEMA = RULES.parserSchemas || {};
+      const { DataUtils } = global.CycleDashboard || {};
+
+      const CycParser = {
+        CHUNK_RECORDS: 100000,
+
+        _getCycProfiles() {
+          const profiles = PARSER_SCHEMA.binaryFormats?.cyc120B?.cycProfiles;
+          if (Array.isArray(profiles) && profiles.length) return profiles;
+          return [{
+            id: 'pne_cyc_120b_h480',
+            label: 'PNE .cyc 120B Float32 (Header 480B / Tail 44B)',
+            headerBytes: 480,
+            recordBytes: 120,
+            tailBytes: 44,
+            endianness: 'little',
+            excludedOffsets: [112],
+            fields: {
+              stepTime: { offset: 48, type: 'float32', scale: 1 },
+              voltage: { offset: 60, type: 'float32', scale: 1 },
+              current: { offset: 64, type: 'float32', scale: 1 },
+              capacity: { offset: 68, type: 'float32', scale: 1 },
+              wattHour: { offset: 84, type: 'float32', scale: 1, fallbackOffsets: [92, 96] },
+              temp: { offset: 108, type: 'float32', scale: 1 }
+            },
+            validation: {
+              sampleRecords: 10,
+              voltageRange: [0, 6],
+              minActiveVoltage: 0.01,
+              tempRange: [-40, 120],
+              minStepTime: 0
+            }
+          }];
+        },
+
+        _getSentinelLimit() {
+          return DataUtils?.SENTINEL_ABS_LIMIT || PARSER_SCHEMA.sentinelAbsLimit || 1e10;
+        },
+
+        _readRawScalar(view, bytePos, type, littleEndian) {
+          if (bytePos < 0 || bytePos + 4 > view.byteLength) return null;
+          if (type === 'int32') return view.getInt32(bytePos, littleEndian);
+          if (type === 'uint32') return view.getUint32(bytePos, littleEndian);
+          return view.getFloat32(bytePos, littleEndian);
+        },
+
+        _readField(view, baseOffset, fieldSpec, littleEndian, sentinelLimit) {
+          if (!fieldSpec) return null;
+          const raw = this._readRawScalar(view, baseOffset + fieldSpec.offset, fieldSpec.type, littleEndian);
+          if (raw !== null && Number.isFinite(raw) && Math.abs(raw) < sentinelLimit) {
+            const scaled = raw * (fieldSpec.scale ?? 1);
+            if (Number.isFinite(scaled) && Math.abs(scaled) < sentinelLimit) {
+              return scaled;
+            }
+          }
+          if (Array.isArray(fieldSpec.fallbackOffsets)) {
+            for (const altOffset of fieldSpec.fallbackOffsets) {
+              const altRaw = this._readRawScalar(view, baseOffset + altOffset, fieldSpec.type, littleEndian);
+              if (altRaw !== null && Number.isFinite(altRaw) && Math.abs(altRaw) < sentinelLimit) {
+                const altScaled = altRaw * (fieldSpec.scale ?? 1);
+                if (Number.isFinite(altScaled) && Math.abs(altScaled) < sentinelLimit) {
+                  return altScaled;
+                }
+              }
+            }
+          }
+          return null;
+        },
+
+        _decodeRecord(view, baseOffset, profile, sentinelLimit) {
+          const littleEndian = profile.endianness !== 'big';
+          const f = profile.fields;
+          // NOTE: offset 112 (equipment Impedance/DCIR) is strictly excluded and never read
+          return {
+            timeSec: this._readField(view, baseOffset, f.stepTime, littleEndian, sentinelLimit),
+            voltage: this._readField(view, baseOffset, f.voltage, littleEndian, sentinelLimit),
+            current: this._readField(view, baseOffset, f.current, littleEndian, sentinelLimit),
+            capacity: this._readField(view, baseOffset, f.capacity, littleEndian, sentinelLimit),
+            wattHour: this._readField(view, baseOffset, f.wattHour, littleEndian, sentinelLimit),
+            temp: this._readField(view, baseOffset, f.temp, littleEndian, sentinelLimit)
+          };
+        },
+
+        async detectProfile(file) {
+          if (!file || typeof file.slice !== 'function' || !Number.isFinite(file.size)) {
+            throw new Error('유효한 바이너리 File/Blob 객체가 아닙니다.');
+          }
+
+          const profiles = this._getCycProfiles();
+          const sentinelLimit = this._getSentinelLimit();
+
+          for (const profile of profiles) {
+            const { headerBytes, recordBytes, tailBytes, validation } = profile;
+            const payloadBytes = file.size - headerBytes - tailBytes;
+            if (payloadBytes < recordBytes || (payloadBytes % recordBytes) !== 0) {
+              continue;
+            }
+
+            const totalRecords = payloadBytes / recordBytes;
+            const sampleCount = Math.min(validation?.sampleRecords || 10, totalRecords);
+            const sliceEnd = headerBytes + sampleCount * recordBytes;
+            const buf = await file.slice(headerBytes, sliceEnd).arrayBuffer();
+            const view = new DataView(buf);
+
+            const [vMin, vMax] = validation?.voltageRange || [0, 6];
+            const [tMin, tMax] = validation?.tempRange || [-40, 120];
+            const minStepTime = validation?.minStepTime ?? 0;
+            const minActiveVoltage = validation?.minActiveVoltage ?? 0.01;
+
+            let validAll = true;
+            let hasActiveVoltage = false;
+
+            for (let i = 0; i < sampleCount; i++) {
+              const rec = this._decodeRecord(view, i * recordBytes, profile, sentinelLimit);
+              if (rec.timeSec === null || rec.voltage === null || rec.temp === null) {
+                validAll = false;
+                break;
+              }
+              if (rec.timeSec < minStepTime || rec.voltage < vMin || rec.voltage > vMax || rec.temp < tMin || rec.temp > tMax) {
+                validAll = false;
+                break;
+              }
+              if (rec.voltage > minActiveVoltage) {
+                hasActiveVoltage = true;
+              }
+            }
+
+            if (validAll && hasActiveVoltage) {
+              return {
+                profile,
+                totalRecords,
+                fileSize: file.size
+              };
+            }
+          }
+
+          throw new Error('.cyc 바이너리 포맷 불일치: 헤더/테일 크기(480B/44B), 120B 레코드 정렬 또는 초기 물리량(전압 0~6V, 온도 -40~120℃, 스텝시간 ≥ 0) 조건을 만족하는 프로파일을 찾지 못했습니다.');
+        },
+
+        _classifyStepKind(peakAbsCurrent, lastNonZeroCurrent, endCurrent) {
+          const thr = PARSER_SCHEMA.stepKindRules?.currentSignThreshold ?? 0.02;
+          const cur = Math.abs(endCurrent ?? 0) >= thr ? endCurrent : lastNonZeroCurrent;
+          if (peakAbsCurrent < thr || cur === null || cur === undefined) return 'REST';
+          return cur >= 0 ? 'CHARGE' : 'DISCHARGE';
+        },
+
+        async indexFile(file, onProgress = null) {
+          const detected = await this.detectProfile(file);
+          const { profile, totalRecords } = detected;
+          const { headerBytes, recordBytes, fields, endianness } = profile;
+          const littleEndian = endianness !== 'big';
+          const sentinelLimit = this._getSentinelLimit();
+          const thr = PARSER_SCHEMA.stepKindRules?.currentSignThreshold ?? 0.02;
+          const chunkRecords = Math.max(1, this.CHUNK_RECORDS);
+
+          const stepRanges = [];
+          let curStep = null;
+          let prevStepTime = null;
+          let processedRecords = 0;
+
+          if (typeof onProgress === 'function') onProgress(0);
+
+          while (processedRecords < totalRecords) {
+            const count = Math.min(chunkRecords, totalRecords - processedRecords);
+            const byteStart = headerBytes + processedRecords * recordBytes;
+            const byteEnd = byteStart + count * recordBytes;
+            const chunkBuf = await file.slice(byteStart, byteEnd).arrayBuffer();
+            const view = new DataView(chunkBuf);
+
+            for (let i = 0; i < count; i++) {
+              const recIdx = processedRecords + i;
+              const base = i * recordBytes;
+              const stepTime = this._readField(view, base, fields.stepTime, littleEndian, sentinelLimit);
+              const voltage = this._readField(view, base, fields.voltage, littleEndian, sentinelLimit);
+              const current = this._readField(view, base, fields.current, littleEndian, sentinelLimit);
+              const capacity = this._readField(view, base, fields.capacity, littleEndian, sentinelLimit);
+              const temp = this._readField(view, base, fields.temp, littleEndian, sentinelLimit);
+
+              const isBoundary = curStep === null ||
+                (stepTime !== null && prevStepTime !== null && stepTime < prevStepTime - 1e-6);
+
+              if (isBoundary) {
+                if (curStep) {
+                  curStep.kind = this._classifyStepKind(
+                    curStep._peakAbsCurrent,
+                    curStep._lastNonZeroCurrent,
+                    curStep.endCurrent
+                  );
+                  delete curStep._peakAbsCurrent;
+                  delete curStep._lastNonZeroCurrent;
+                  stepRanges.push(curStep);
+                }
+                const absCur = Math.abs(current ?? 0);
+                curStep = {
+                  stepIndex: stepRanges.length + 1,
+                  startRecord: recIdx,
+                  endRecord: recIdx,
+                  recordCount: 1,
+                  startTimeSec: stepTime,
+                  endTimeSec: stepTime,
+                  endVoltage: voltage,
+                  endCurrent: current,
+                  endCapacity: capacity,
+                  endTemp: temp,
+                  kind: 'REST',
+                  _peakAbsCurrent: absCur,
+                  _lastNonZeroCurrent: absCur >= thr ? current : null
+                };
+              } else {
+                curStep.endRecord = recIdx;
+                curStep.recordCount += 1;
+                if (stepTime !== null) curStep.endTimeSec = stepTime;
+                if (voltage !== null) curStep.endVoltage = voltage;
+                if (current !== null) {
+                  curStep.endCurrent = current;
+                  const absCur = Math.abs(current);
+                  if (absCur > curStep._peakAbsCurrent) curStep._peakAbsCurrent = absCur;
+                  if (absCur >= thr) curStep._lastNonZeroCurrent = current;
+                }
+                if (capacity !== null) curStep.endCapacity = capacity;
+                if (temp !== null) curStep.endTemp = temp;
+              }
+
+              if (stepTime !== null) prevStepTime = stepTime;
+            }
+
+            processedRecords += count;
+            if (typeof onProgress === 'function') {
+              const pct = Math.min(100, Math.round((processedRecords / totalRecords) * 100));
+              onProgress(pct);
+            }
+          }
+
+          if (curStep) {
+            curStep.kind = this._classifyStepKind(
+              curStep._peakAbsCurrent,
+              curStep._lastNonZeroCurrent,
+              curStep.endCurrent
+            );
+            delete curStep._peakAbsCurrent;
+            delete curStep._lastNonZeroCurrent;
+            stepRanges.push(curStep);
+          }
+
+          if (typeof onProgress === 'function') onProgress(100);
+
+          return {
+            profileId: profile.id,
+            profile,
+            fileName: file.name || '',
+            fileSize: file.size,
+            totalRecords,
+            stepRanges
+          };
+        },
+
+        _decimateMinMax(points, maxPoints) {
+          const n = points.length;
+          if (n <= maxPoints || maxPoints < 3) {
+            return maxPoints >= n ? points : points.slice(0, maxPoints);
+          }
+
+          const selected = new Set([0, n - 1]);
+          const innerCount = n - 2;
+          const bucketBudget = Math.max(1, Math.floor((maxPoints - 2) / 2));
+          const bucketSize = innerCount / bucketBudget;
+
+          for (let b = 0; b < bucketBudget; b++) {
+            const bStart = 1 + Math.floor(b * bucketSize);
+            const bEnd = Math.min(n - 2, Math.floor((b + 1) * bucketSize));
+            if (bStart > bEnd) continue;
+
+            let minIdx = -1;
+            let maxIdx = -1;
+            let minV = Infinity;
+            let maxV = -Infinity;
+
+            for (let i = bStart; i <= bEnd; i++) {
+              const v = points[i].voltage;
+              if (v !== null && Number.isFinite(v)) {
+                if (v < minV) { minV = v; minIdx = i; }
+                if (v > maxV) { maxV = v; maxIdx = i; }
+              }
+            }
+
+            if (minIdx === -1) {
+              selected.add(bStart);
+            } else {
+              selected.add(minIdx);
+              selected.add(maxIdx);
+            }
+          }
+
+          const indices = Array.from(selected).sort((a, b) => a - b);
+          if (indices.length > maxPoints) {
+            return indices.slice(0, maxPoints - 1).concat(n - 1).map(idx => points[idx]);
+          }
+          return indices.map(idx => points[idx]);
+        },
+
+        async readRange(file, startRecord, endRecord, options = {}) {
+          const detected = options.profile
+            ? {
+                profile: options.profile,
+                totalRecords: Math.floor((file.size - options.profile.headerBytes - options.profile.tailBytes) / options.profile.recordBytes)
+              }
+            : await this.detectProfile(file);
+
+          const { profile, totalRecords } = detected;
+          if (totalRecords <= 0) return [];
+
+          const s = Math.max(0, Math.floor(Number(startRecord) || 0));
+          const e = Math.min(totalRecords - 1, Math.floor(Number(endRecord ?? (totalRecords - 1))));
+          if (s > e) return [];
+
+          const { headerBytes, recordBytes } = profile;
+          const byteStart = headerBytes + s * recordBytes;
+          const byteEnd = headerBytes + (e + 1) * recordBytes;
+          const buf = await file.slice(byteStart, byteEnd).arrayBuffer();
+          const view = new DataView(buf);
+          const sentinelLimit = this._getSentinelLimit();
+          const count = e - s + 1;
+
+          const points = new Array(count);
+          for (let i = 0; i < count; i++) {
+            points[i] = this._decodeRecord(view, i * recordBytes, profile, sentinelLimit);
+          }
+
+          const maxPoints = Number.isFinite(Number(options.maxPoints)) && Number(options.maxPoints) > 0
+            ? Math.floor(Number(options.maxPoints))
+            : 2000;
+
+          return points.length > maxPoints ? this._decimateMinMax(points, maxPoints) : points;
+        }
+      };
+
+      global.CycleDashboard = global.CycleDashboard || {};
+      global.CycleDashboard.CycParser = CycParser;
+    })(typeof window !== 'undefined' ? window : globalThis);
+
+
+    /* === src/core/file-pairer.js === */
+    ((global) => {
+      'use strict';
+
+      const FilePairer = {
+        /**
+         * 파일 경로·확장자·StepEnd 접미사를 제거한 정규화 식별 키를 반환한다.
+         * @param {string|{name?:string}} fileOrName
+         * @returns {string}
+         */
+        normalizeStem(fileOrName) {
+          const rawName = typeof fileOrName === 'string'
+            ? fileOrName
+            : (fileOrName && typeof fileOrName.name === 'string' ? fileOrName.name : '');
+          if (!rawName) return '';
+          const baseName = rawName.split(/[\\/]/).pop() || '';
+          const withoutExt = baseName.replace(/\.[^.]+$/, '');
+          const withoutSuffix = withoutExt.replace(/([_\-\s]*step[_\-\s]?end)+$/i, '');
+          return withoutSuffix.trim().toLowerCase();
+        },
+
+        /**
+         * CSV 파일명과 .cyc 파일명이 동일한 채널/시험 쌍인지 판별한다.
+         * @param {string|{name?:string}} csvName
+         * @param {string|{name?:string}} cycName
+         * @returns {boolean}
+         */
+        isMatchingFileName(csvName, cycName) {
+          const k1 = this.normalizeStem(csvName);
+          const k2 = this.normalizeStem(cycName);
+          return Boolean(k1 && k2 && k1 === k2);
+        },
+
+        /**
+         * 혼합 투입된 .csv/.txt 파일과 .cyc 파일을 정규화 키 기준으로 자동 페어링한다.
+         * @param {FileList|Array<File|{name:string}>} files
+         * @returns {{ pairs: Array<{key:string, csvFile:any, cycFile:any}>, csvOnly: Array<any>, cycOnly: Array<any> }}
+         */
+        pairFiles(files) {
+          const list = Array.from(files || []);
+          const buckets = new Map();
+          const csvOnly = [];
+          const cycOnly = [];
+
+          const getBucket = (key) => {
+            if (!buckets.has(key)) {
+              buckets.set(key, { key, csvList: [], cycList: [] });
+            }
+            return buckets.get(key);
+          };
+
+          for (const file of list) {
+            const name = file && typeof file.name === 'string' ? file.name : '';
+            if (!name) continue;
+            const lower = name.toLowerCase();
+            const isCsv = /\.(csv|txt)$/i.test(lower);
+            const isCyc = /\.cyc$/i.test(lower);
+            if (!isCsv && !isCyc) continue;
+
+            const key = this.normalizeStem(name);
+            if (!key) {
+              if (isCsv) csvOnly.push(file);
+              else cycOnly.push(file);
+              continue;
+            }
+            const bucket = getBucket(key);
+            if (isCsv) bucket.csvList.push(file);
+            else bucket.cycList.push(file);
+          }
+
+          const pairs = [];
+          for (const bucket of buckets.values()) {
+            if (bucket.csvList.length > 0 && bucket.cycList.length > 0) {
+              pairs.push({
+                key: bucket.key,
+                csvFile: bucket.csvList[0],
+                cycFile: bucket.cycList[0]
+              });
+              for (let i = 1; i < bucket.csvList.length; i++) csvOnly.push(bucket.csvList[i]);
+              for (let i = 1; i < bucket.cycList.length; i++) cycOnly.push(bucket.cycList[i]);
+            } else {
+              for (const f of bucket.csvList) csvOnly.push(f);
+              for (const f of bucket.cycList) cycOnly.push(f);
+            }
+          }
+
+          return { pairs, csvOnly, cycOnly };
+        },
+
+        _flattenCsvSteps(cycles) {
+          const list = [];
+          if (!Array.isArray(cycles)) return list;
+          for (const cycle of cycles) {
+            if (!cycle) continue;
+            const rows = Array.isArray(cycle.rows)
+              ? cycle.rows
+              : (Array.isArray(cycle.steps) ? cycle.steps : []);
+            for (const row of rows) {
+              if (!row) continue;
+              const totalCycle = row.totalCycle !== undefined && row.totalCycle !== null
+                ? row.totalCycle
+                : (cycle.totalCycle !== undefined && cycle.totalCycle !== null ? cycle.totalCycle : null);
+              const curCycle = row.curCycle !== undefined && row.curCycle !== null
+                ? row.curCycle
+                : (cycle.curCycle !== undefined && cycle.curCycle !== null ? cycle.curCycle : null);
+              list.push({
+                csvIndex: list.length,
+                totalCycle,
+                curCycle,
+                stepNo: row.stepNo !== undefined ? row.stepNo : null,
+                stepKind: typeof row.stepKind === 'string' ? row.stepKind.toUpperCase() : 'REST',
+                stepTimeSec: typeof row.stepTimeSec === 'number' && Number.isFinite(row.stepTimeSec) ? row.stepTimeSec : null,
+                voltage: typeof row.voltage === 'number' && Number.isFinite(row.voltage) ? row.voltage : null,
+                current: typeof row.current === 'number' && Number.isFinite(row.current) ? row.current : null
+              });
+            }
+          }
+          return list;
+        },
+
+        _scoreStepMatch(csvStep, cycRange, skipDistance) {
+          let score = 0;
+          const cycKind = typeof cycRange.kind === 'string' ? cycRange.kind.toUpperCase() : '';
+          if (csvStep.stepKind && cycKind) {
+            score += (csvStep.stepKind === cycKind) ? 10 : -8;
+          }
+
+          if (csvStep.stepTimeSec !== null && typeof cycRange.endTimeSec === 'number' && Number.isFinite(cycRange.endTimeSec)) {
+            const denom = Math.max(1, Math.abs(csvStep.stepTimeSec), Math.abs(cycRange.endTimeSec));
+            const relDiff = Math.abs(csvStep.stepTimeSec - cycRange.endTimeSec) / denom;
+            score += 6 * (1 - Math.min(1, relDiff));
+            if (relDiff > 0.5) score -= 4;
+          }
+
+          if (csvStep.voltage !== null && typeof cycRange.endVoltage === 'number' && Number.isFinite(cycRange.endVoltage)) {
+            if (Math.abs(csvStep.voltage - cycRange.endVoltage) <= 0.1) {
+              score += 2;
+            }
+          }
+
+          score -= 1.5 * skipDistance;
+          return score;
+        },
+
+        _alignSteps(csvSteps, stepRanges) {
+          const mappings = [];
+          if (!csvSteps.length || !stepRanges.length) return mappings;
+
+          if (csvSteps.length === stepRanges.length) {
+            for (let i = 0; i < csvSteps.length; i++) {
+              mappings.push({ csvStep: csvSteps[i], cycRange: stepRanges[i] });
+            }
+            return mappings;
+          }
+
+          const lookahead = Math.min(8, Math.max(3, Math.abs(csvSteps.length - stepRanges.length) + 2));
+          let ci = 0;
+          let bi = 0;
+
+          while (ci < csvSteps.length && bi < stepRanges.length) {
+            let bestScore = this._scoreStepMatch(csvSteps[ci], stepRanges[bi], 0);
+            let bestCi = ci;
+            let bestBi = bi;
+
+            for (let d = 1; d <= lookahead; d++) {
+              if (bi + d < stepRanges.length) {
+                const skipCycScore = this._scoreStepMatch(csvSteps[ci], stepRanges[bi + d], d);
+                if (skipCycScore > bestScore) {
+                  bestScore = skipCycScore;
+                  bestCi = ci;
+                  bestBi = bi + d;
+                }
+              }
+              if (ci + d < csvSteps.length) {
+                const skipCsvScore = this._scoreStepMatch(csvSteps[ci + d], stepRanges[bi], d);
+                if (skipCsvScore > bestScore) {
+                  bestScore = skipCsvScore;
+                  bestCi = ci + d;
+                  bestBi = bi;
+                }
+              }
+            }
+
+            mappings.push({ csvStep: csvSteps[bestCi], cycRange: stepRanges[bestBi] });
+            ci = bestCi + 1;
+            bi = bestBi + 1;
+          }
+
+          return mappings;
+        },
+
+        _validateMappings(mappings, totalCsvSteps, totalCycSteps) {
+          const matchedSteps = mappings.length;
+          let checkedSteps = 0;
+          let passedSteps = 0;
+          let voltageMaxDiff = null;
+
+          for (const pair of mappings) {
+            if (checkedSteps >= 5) break;
+            const csv = pair.csvStep;
+            const cyc = pair.cycRange;
+
+            const hasV = csv.voltage !== null && typeof cyc.endVoltage === 'number' && Number.isFinite(cyc.endVoltage);
+            const hasI = csv.current !== null && typeof cyc.endCurrent === 'number' && Number.isFinite(cyc.endCurrent);
+            if (!hasV && !hasI) continue;
+
+            checkedSteps++;
+            let vOk = true;
+            let cOk = true;
+
+            if (hasV) {
+              const vDiff = Math.abs(csv.voltage - cyc.endVoltage);
+              voltageMaxDiff = voltageMaxDiff === null ? vDiff : Math.max(voltageMaxDiff, vDiff);
+              vOk = vDiff <= 0.05;
+            }
+            if (hasI) {
+              const cTol = Math.max(0.1, Math.abs(csv.current) * 0.05);
+              cOk = Math.abs(csv.current - cyc.endCurrent) <= cTol;
+            }
+
+            if (vOk && cOk) passedSteps++;
+          }
+
+          let status = 'mismatch';
+          if (totalCsvSteps === 0 || matchedSteps === 0 || checkedSteps === 0) {
+            status = 'mismatch';
+          } else if (passedSteps === checkedSteps && matchedSteps === totalCsvSteps) {
+            status = 'verified';
+          } else if (passedSteps > 0 && passedSteps >= Math.ceil(checkedSteps * 0.5)) {
+            status = 'partial';
+          }
+
+          const vDiffStr = voltageMaxDiff !== null ? voltageMaxDiff.toFixed(4) : '-';
+          let message;
+          if (status === 'verified') {
+            message = `교차 검증 통과 (${passedSteps}/${checkedSteps} 스텝 일치, 매핑 ${matchedSteps}/${totalCsvSteps}, 최대 ΔV=${vDiffStr}V)`;
+          } else if (status === 'partial') {
+            message = `부분 일치 (${passedSteps}/${checkedSteps} 스텝 통과, 매핑 ${matchedSteps}/${totalCsvSteps}, 최대 ΔV=${vDiffStr}V)`;
+          } else {
+            message = `데이터 불일치 (${passedSteps}/${checkedSteps} 스텝 통과, 매핑 ${matchedSteps}/${totalCsvSteps}, 최대 ΔV=${vDiffStr}V)`;
+          }
+
+          return {
+            status,
+            matchedSteps,
+            totalCsvSteps,
+            totalCycSteps,
+            checkedSteps,
+            passedSteps,
+            voltageMaxDiff,
+            message
+          };
+        },
+
+        _addToCycleLookup(map, cycleKey, csvStep, cycRange) {
+          if (cycleKey === null || cycleKey === undefined) return;
+          if (!map[cycleKey]) {
+            map[cycleKey] = {
+              startRecord: cycRange.startRecord,
+              endRecord: cycRange.endRecord,
+              steps: []
+            };
+          } else {
+            if (cycRange.startRecord < map[cycleKey].startRecord) {
+              map[cycleKey].startRecord = cycRange.startRecord;
+            }
+            if (cycRange.endRecord > map[cycleKey].endRecord) {
+              map[cycleKey].endRecord = cycRange.endRecord;
+            }
+          }
+
+          map[cycleKey].steps.push({
+            stepNo: csvStep.stepNo,
+            stepKind: csvStep.stepKind,
+            startRecord: cycRange.startRecord,
+            endRecord: cycRange.endRecord,
+            stepTimeSec: csvStep.stepTimeSec
+          });
+        },
+
+        /**
+         * PatternAnalyzer.groupCycles() 결과와 CycParser.indexFile() 결과를 매핑하고 물리량을 교차 검증한다.
+         * @param {Array} cycles
+         * @param {{stepRanges?:Array}|Array} cycIndex
+         */
+        mapStepsToCyc(cycles, cycIndex) {
+          const csvSteps = this._flattenCsvSteps(cycles);
+          const stepRanges = Array.isArray(cycIndex)
+            ? cycIndex
+            : (cycIndex && Array.isArray(cycIndex.stepRanges) ? cycIndex.stepRanges : []);
+
+          const stepMappings = this._alignSteps(csvSteps, stepRanges);
+          const validation = this._validateMappings(stepMappings, csvSteps.length, stepRanges.length);
+
+          const byTotalCycle = Object.create(null);
+          const byCurCycle = Object.create(null);
+
+          for (const pair of stepMappings) {
+            this._addToCycleLookup(byTotalCycle, pair.csvStep.totalCycle, pair.csvStep, pair.cycRange);
+            this._addToCycleLookup(byCurCycle, pair.csvStep.curCycle, pair.csvStep, pair.cycRange);
+          }
+
+          return {
+            byTotalCycle,
+            byCurCycle,
+            stepMappings,
+            validation
+          };
+        }
+      };
+
+      global.CycleDashboard = global.CycleDashboard || {};
+      global.CycleDashboard.FilePairer = FilePairer;
+    })(window);
+
+
     /* === src/core/chart-renderer.js === */
     ((global) => {
       'use strict';
@@ -4286,7 +5481,7 @@
       };
       const DEFAULT_LEGEND = CHART_PRESETS.DEFAULT_LEGEND_CONFIG || {
         visible: true,
-        position: 'top',
+        position: 'inside-tr',
         fontSize: 11.5,
         showY2Prefix: true,
         customLabels: {}
@@ -4557,6 +5752,32 @@
           return { min: autoMin, max: autoMax, ticks };
         }
 
+        _layoutTopLegendRows(ctx, legendItems, maxRowW, legendFontSize) {
+          const rowStep = Math.max(17, legendFontSize + 6);
+          if (!legendItems.length) return { rows: [], rowStep };
+          ctx.save();
+          ctx.font = `${legendFontSize}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+          const limitW = Math.max(120, maxRowW);
+          const rows = [];
+          let curRow = [];
+          let curW = 0;
+
+          for (const it of legendItems) {
+            const itemW = 24 + ctx.measureText(it.label).width + 12;
+            if (curRow.length > 0 && (curW - 12 + itemW) > limitW) {
+              rows.push(curRow);
+              curRow = [{ item: it, width: itemW }];
+              curW = itemW;
+            } else {
+              curRow.push({ item: it, width: itemW });
+              curW += itemW;
+            }
+          }
+          if (curRow.length) rows.push(curRow);
+          ctx.restore();
+          return { rows, rowStep };
+        }
+
         computePlotBox(totalW, totalH, aspectRatio, hasY2, legendRows, legendConfig = null, typography = null) {
           const compact = totalW < 520 || totalH < 340;
           const outerPadX = compact ? 10 : 18;
@@ -4565,9 +5786,13 @@
           const tickExtra = Math.max(0, ((typography?.axisTickSize || 11.5) - 11.5) * 1.2);
           const padLeft = Math.ceil((compact ? 58 : 70) + outerPadX + titleExtra + tickExtra);
           const padRight = Math.ceil((hasY2 ? ((compact ? 58 : 70) + titleExtra + tickExtra) : 20) + outerPadX);
-          const reserveTopLegend = (!legendConfig || (legendConfig.visible !== false && legendConfig.position === 'top')) ? legendRows : 0;
-          const topLegendSpace = reserveTopLegend > 0 ? reserveTopLegend * Math.max(18, ((legendConfig?.fontSize || 11.5) + 7)) : 0;
-          const padTop = (compact ? 14 : 18) + topLegendSpace + outerPadY;
+          const isTopLegend = !legendConfig || (legendConfig.visible !== false && (!legendConfig.position || legendConfig.position === 'top'));
+          const legendFontSize = Math.min(14, Math.max(9, Number(legendConfig?.fontSize) || 11.5));
+          const rowStep = Math.max(17, legendFontSize + 6);
+          const topLegendSpace = (isTopLegend && legendRows > 0)
+            ? (18 + Math.max(0, legendRows - 1) * rowStep + Math.ceil(legendFontSize * 0.6))
+            : 0;
+          const padTop = (isTopLegend && legendRows > 0) ? (topLegendSpace + outerPadY) : ((compact ? 14 : 18) + outerPadY);
           const padBottom = Math.ceil((compact ? 44 : 52) + outerPadY + titleExtra + tickExtra);
 
           const availW = Math.max(100, totalW - padLeft - padRight);
@@ -4607,30 +5832,26 @@
           const view = this.state.view;
           if (!view) return null;
 
-          const wrap = this.canvas.parentElement;
-          const cssW = Math.max(220, wrap.clientWidth);
-          const cssH = Math.max(180, wrap.clientHeight);
-
           const isExport = exportScale !== null;
           const dpr = isExport ? exportScale : (window.devicePixelRatio || 1);
           const targetCanvas = isExport ? document.createElement('canvas') : this.canvas;
-
-          if (!isExport) {
-            this.canvas.style.width = `${cssW}px`;
-            this.canvas.style.height = `${cssH}px`;
-          }
-          targetCanvas.width = Math.round(cssW * dpr);
-          targetCanvas.height = Math.round(cssH * dpr);
-
-          const ctx = targetCanvas.getContext('2d');
-          ctx.save();
-          ctx.scale(dpr, dpr);
-
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, cssW, cssH);
+          const wrap = this.canvas.parentElement;
 
           if (!datasets.length) {
-            ctx.restore();
+            const emptyW = isExport ? 560 : Math.max(220, wrap.clientWidth);
+            const emptyH = isExport ? 420 : Math.max(180, wrap.clientHeight);
+            if (!isExport) {
+              this.canvas.style.width = `${emptyW}px`;
+              this.canvas.style.height = `${emptyH}px`;
+            }
+            targetCanvas.width = Math.round(emptyW * dpr);
+            targetCanvas.height = Math.round(emptyH * dpr);
+            const emptyCtx = targetCanvas.getContext('2d');
+            emptyCtx.save();
+            emptyCtx.scale(dpr, dpr);
+            emptyCtx.fillStyle = '#FFFFFF';
+            emptyCtx.fillRect(0, 0, emptyW, emptyH);
+            emptyCtx.restore();
             return isExport ? targetCanvas : null;
           }
 
@@ -4688,9 +5909,59 @@
             });
           }
 
-          const itemsPerRow = cssW < 520 ? 2 : 4;
-          const legendRows = legendCfg.visible === false ? 0 : Math.max(1, Math.ceil(legendItems.length / itemsPerRow));
-          const plot = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, legendRows, legendCfg, { axisTitleSize, axisTickSize });
+          const isTopLegend = legendCfg.visible !== false && (!legendCfg.position || legendCfg.position === 'top');
+          const measureCtx = targetCanvas.getContext('2d');
+          let cssW, cssH, plot, topLegendLayout = { rows: [], rowStep: Math.max(17, legendFontSize + 6) };
+
+          if (isExport) {
+            const exportSizes = CHART_PRESETS.EXPORT_PLOT_SIZES || {
+              '4:3': { w: 520, h: 390 },
+              '1:1': { w: 440, h: 440 },
+              '16:9': { w: 576, h: 324 },
+              free: { w: 520, h: 390 }
+            };
+            const canon = exportSizes[this.state.aspectRatio] || exportSizes['4:3'] || { w: 520, h: 390 };
+            const plotW = canon.w;
+            const plotH = canon.h;
+            const padLeft = 50 + Math.round(axisTickSize * 0.7) + Math.ceil(axisTitleSize * 0.65);
+            const padRight = hasY2 ? (52 + Math.round(axisTickSize * 0.7) + Math.ceil(axisTitleSize * 0.65)) : 18;
+            const padBottom = 29 + Math.round(axisTickSize * 0.65) + Math.ceil(axisTitleSize);
+
+            let padTop = 14 + Math.ceil(axisTickSize * 0.4);
+            if (isTopLegend && legendItems.length) {
+              topLegendLayout = this._layoutTopLegendRows(measureCtx, legendItems, plotW + padLeft * 0.4, legendFontSize);
+              const rowCount = Math.max(1, topLegendLayout.rows.length);
+              padTop = 20 + (rowCount - 1) * topLegendLayout.rowStep + Math.ceil(legendFontSize * 0.6);
+            }
+
+            cssW = padLeft + plotW + padRight;
+            cssH = padTop + plotH + padBottom;
+            plot = { x: padLeft, y: padTop, w: plotW, h: plotH, compact: false };
+          } else {
+            cssW = Math.max(220, wrap.clientWidth);
+            cssH = Math.max(180, wrap.clientHeight);
+            if (isTopLegend && legendItems.length) {
+              const preBox = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, 1, legendCfg, { axisTitleSize, axisTickSize });
+              topLegendLayout = this._layoutTopLegendRows(measureCtx, legendItems, Math.max(preBox.w, cssW - 60), legendFontSize);
+            }
+            const legendRows = isTopLegend ? Math.max(1, topLegendLayout.rows.length) : 0;
+            plot = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, legendRows, legendCfg, { axisTitleSize, axisTickSize });
+            if (isTopLegend && legendItems.length) {
+              topLegendLayout = this._layoutTopLegendRows(measureCtx, legendItems, Math.max(plot.w + 40, cssW - 40), legendFontSize);
+            }
+            this.canvas.style.width = `${cssW}px`;
+            this.canvas.style.height = `${cssH}px`;
+          }
+
+          targetCanvas.width = Math.round(cssW * dpr);
+          targetCanvas.height = Math.round(cssH * dpr);
+
+          const ctx = targetCanvas.getContext('2d');
+          ctx.save();
+          ctx.scale(dpr, dpr);
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, cssW, cssH);
 
           let xMin = Infinity, xMax = -Infinity;
           let y1Min = Infinity, y1Max = -Infinity;
@@ -4970,19 +6241,20 @@
             ctx.textAlign = 'left';
 
             if (!legendCfg.position || legendCfg.position === 'top') {
-              const rowStep = Math.max(17, legendFontSize + 6);
-              for (let row = 0; row < legendRows; row++) {
-                const slice = legendItems.slice(row * itemsPerRow, (row + 1) * itemsPerRow);
-                const widths = slice.map(it => 24 + ctx.measureText(it.label).width + 12);
-                const rowW = widths.reduce((a, b) => a + b, 0) - 12;
-                let curX = plot.x + (plot.w - rowW) / 2;
-                const curY = plot.y - 12 - (legendRows - 1 - row) * rowStep;
+              const rows = topLegendLayout.rows;
+              const rowStep = topLegendLayout.rowStep;
+              for (let row = 0; row < rows.length; row++) {
+                const slice = rows[row];
+                const rowW = slice.reduce((a, entry) => a + entry.width, 0) - 12;
+                let curX = Math.max(8, plot.x + (plot.w - rowW) / 2);
+                const curY = plot.y - 12 - (rows.length - 1 - row) * rowStep;
 
-                slice.forEach((it, idx) => {
+                slice.forEach((entry) => {
+                  const it = entry.item;
                   this._drawLegendSwatch(ctx, it, curX, curY);
                   ctx.fillStyle = '#0F172A';
                   ctx.fillText(it.label, curX + 21, curY);
-                  curX += widths[idx];
+                  curX += entry.width;
                 });
               }
             } else {
@@ -5241,6 +6513,471 @@
     })(typeof window !== 'undefined' ? window : globalThis);
 
 
+    /* === src/core/project-manager.js === */
+    ((global) => {
+      'use strict';
+
+      const RULES = global.CYCLE_RULES || {};
+      const METRIC_FORMULAS = RULES.metricFormulas || {};
+      const CHART_PRESETS = RULES.chartPresets || {};
+      const DEFAULT_SPECS = METRIC_FORMULAS.defaultSpecs || { capAh: 5.5, engWh: 20.0, eolPct: 80 };
+      const DEFAULT_STYLE = CHART_PRESETS.DEFAULT_CHART_STYLE || {
+        y1: { lineStyle: 'solid', lineWidth: 2.0, marker: 'none', markerSize: 3.5 },
+        y2: { lineStyle: 'dashed', lineWidth: 1.6, marker: 'circle', markerSize: 3.5, colorMode: 'cell', customColor: '#BE123C' }
+      };
+      const DEFAULT_LEGEND = CHART_PRESETS.DEFAULT_LEGEND_CONFIG || {
+        visible: true,
+        position: 'inside-tr',
+        fontSize: 11.5,
+        showY2Prefix: true,
+        customLabels: {}
+      };
+      const DEFAULT_TYPOGRAPHY = CHART_PRESETS.DEFAULT_TYPOGRAPHY || {
+        axisTitleSize: 12.5,
+        axisTickSize: 11.5
+      };
+
+      function cloneJson(val, fallback = null) {
+        if (val === undefined || val === null) return fallback;
+        return JSON.parse(JSON.stringify(val));
+      }
+
+      const ProjectManager = {
+        SCHEMA_ID: 'pne-cycle-project-v2',
+        SUPPORTED_SCHEMAS: ['pne-cycle-project-v2', 'pne-cycle-project-v1'],
+
+        state: {
+          dirHandle: null,
+          folderName: null,
+          lastProjectFileName: null
+        },
+
+        isDirectoryPickerSupported() {
+          return typeof global.showDirectoryPicker === 'function';
+        },
+
+        hasWorkFolder() {
+          return Boolean(this.state.dirHandle && this.state.folderName);
+        },
+
+        getFolderDisplayName() {
+          return this.state.folderName || '미지정 (다운로드 방식)';
+        },
+
+        clearWorkFolder() {
+          this.state.dirHandle = null;
+          this.state.folderName = null;
+        },
+
+        async verifyPermission(handle, mode = 'readwrite') {
+          if (!handle) return false;
+          try {
+            if (typeof handle.queryPermission === 'function') {
+              const cur = await handle.queryPermission({ mode });
+              if (cur === 'granted') return true;
+            }
+            if (typeof handle.requestPermission === 'function') {
+              const req = await handle.requestPermission({ mode });
+              return req === 'granted';
+            }
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+
+        async pickWorkFolder() {
+          if (!this.isDirectoryPickerSupported()) {
+            return {
+              ok: false,
+              cancelled: false,
+              fallback: true,
+              folderName: null,
+              reason: '이 브라우저는 폴더 직접 연결을 지원하지 않아 파일 다운로드/선택 방식으로 동작합니다.'
+            };
+          }
+          try {
+            const handle = await global.showDirectoryPicker({ mode: 'readwrite' });
+            const granted = await this.verifyPermission(handle, 'readwrite');
+            if (!granted) {
+              return {
+                ok: false,
+                cancelled: false,
+                fallback: true,
+                folderName: null,
+                reason: '폴더 읽기/쓰기 권한이 허용되지 않아 다운로드 방식으로 동작합니다.'
+              };
+            }
+            this.state.dirHandle = handle;
+            this.state.folderName = handle.name || '선택된 폴더';
+            return {
+              ok: true,
+              cancelled: false,
+              fallback: false,
+              folderName: this.state.folderName,
+              reason: ''
+            };
+          } catch (err) {
+            if (err && err.name === 'AbortError') {
+              return { ok: false, cancelled: true, fallback: false, folderName: null, reason: '' };
+            }
+            return {
+              ok: false,
+              cancelled: false,
+              fallback: true,
+              folderName: null,
+              reason: '로컬 file:// 환경 또는 보안 제한으로 폴더 연결을 사용할 수 없어 파일 다운로드/선택 방식으로 동작합니다.'
+            };
+          }
+        },
+
+        suggestProjectFileName() {
+          if (this.state.lastProjectFileName) return this.state.lastProjectFileName;
+          const d = new Date();
+          const pad = (n) => String(n).padStart(2, '0');
+          const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+          return `cycle-project-${stamp}.cdat`;
+        },
+
+        normalizeProjectFileName(rawName) {
+          const cleaned = String(rawName || '')
+            .trim()
+            .replace(/[\\/:*?"<>|]+/g, '_');
+          const base = cleaned || this.suggestProjectFileName();
+          return /\.(cdat|json)$/i.test(base) ? base : `${base}.cdat`;
+        },
+
+        serializeProject(uiState, buildInfo = null) {
+          const s = uiState || {};
+          const datasets = Array.isArray(s.datasets) ? s.datasets : [];
+          const charts = Array.isArray(s.charts) ? s.charts : [];
+
+          return {
+            schema: this.SCHEMA_ID,
+            savedAt: new Date().toISOString(),
+            appVersion: buildInfo?.version || global.CYCLE_BUILD_INFO?.version || '2.0.0',
+            rulesHash: buildInfo?.rulesHash || global.CYCLE_BUILD_INFO?.rulesHash || '',
+            workspace: {
+              gridMode: ['1', '2', '2x2'].includes(s.gridMode) ? s.gridMode : '2',
+              syncXAxis: Boolean(s.syncXAxis),
+              commonSpecCap: Number.isFinite(Number(s.commonSpecCap)) && Number(s.commonSpecCap) > 0
+                ? Number(s.commonSpecCap) : DEFAULT_SPECS.capAh,
+              commonSpecEng: Number.isFinite(Number(s.commonSpecEng)) && Number(s.commonSpecEng) > 0
+                ? Number(s.commonSpecEng) : DEFAULT_SPECS.engWh,
+              eolEnabled: Boolean(s.eolEnabled),
+              eolValue: Number.isFinite(Number(s.eolValue)) ? Number(s.eolValue) : DEFAULT_SPECS.eolPct,
+              defaultAxisTitlePreset: s.defaultAxisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
+              defaultTypography: {
+                ...DEFAULT_TYPOGRAPHY,
+                ...(s.defaultTypography || {})
+              },
+              defaultLegendFontSize: Number.isFinite(Number(s.defaultLegendFontSize))
+                ? Number(s.defaultLegendFontSize) : (DEFAULT_LEGEND.fontSize ?? 11.5),
+              activeChartId: s.activeChartId || charts[0]?.id || null
+            },
+            datasets: datasets.map((ds, idx) => {
+              const lf = ds.linkedFiles || {};
+              const stepEndFileName = lf.stepEndFileName ?? ds.parsed?.fileName ?? null;
+              const stepEndFileSize = Number.isFinite(Number(lf.stepEndFileSize))
+                ? Number(lf.stepEndFileSize)
+                : (Number.isFinite(Number(ds.parsed?.fileSize)) ? Number(ds.parsed.fileSize) : null);
+              return {
+                id: ds.id || `cell_restored_${idx}`,
+                displayName: ds.displayName || `Cell ${idx + 1}`,
+                color: ds.color || '#111827',
+                config: cloneJson(ds.config, {
+                  mainSteps: [],
+                  rptSteps: [],
+                  chargeModeBadge: '미확인',
+                  rptPeriodText: '없음',
+                  totalCycleCount: Array.isArray(ds.records) ? ds.records.length : 0,
+                  rptCycleCount: 0
+                }),
+                records: cloneJson(ds.records || [], []),
+                linkedFiles: {
+                  stepEndFileName,
+                  stepEndFileSize,
+                  cycFileName: lf.cycFileName ?? null,
+                  cycFileSize: Number.isFinite(Number(lf.cycFileSize)) ? Number(lf.cycFileSize) : null
+                }
+              };
+            }),
+            charts: charts.map((c, idx) => ({
+              id: c.id || `chart_restored_${idx + 1}`,
+              title: c.title || `그래프 ${idx + 1}`,
+              cellIds: Array.isArray(c.cellIds) ? [...c.cellIds] : [],
+              aspectRatio: c.aspectRatio || CHART_PRESETS.defaultAspectRatio || '4:3',
+              axisTitlePreset: c.axisTitlePreset || s.defaultAxisTitlePreset || CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
+              axisTitles: {
+                x: typeof c.axisTitles?.x === 'string' ? c.axisTitles.x : '',
+                y1: typeof c.axisTitles?.y1 === 'string' ? c.axisTitles.y1 : '',
+                y2: typeof c.axisTitles?.y2 === 'string' ? c.axisTitles.y2 : ''
+              },
+              style: {
+                y1: { ...DEFAULT_STYLE.y1, ...(c.style?.y1 || {}) },
+                y2: { ...DEFAULT_STYLE.y2, ...(c.style?.y2 || {}) }
+              },
+              legend: {
+                ...DEFAULT_LEGEND,
+                ...(c.legend || {}),
+                customLabels: cloneJson(c.legend?.customLabels || {}, {})
+              },
+              typography: {
+                ...DEFAULT_TYPOGRAPHY,
+                ...(c.typography || {})
+              },
+              kpiCollapsed: Boolean(c.kpiCollapsed),
+              view: {
+                xAxis: c.view?.xAxis || 'totalCycle',
+                xMin: c.view?.xMin ?? null,
+                xMax: c.view?.xMax ?? null,
+                y1Metric: c.view?.y1Metric || 'retention_init',
+                y1Unit: c.view?.y1Unit || 'capacity',
+                y1Basis: c.view?.y1Basis || 'discharge',
+                baseCycle: c.view?.baseCycle ?? null,
+                specCapAh: c.view?.specCapAh ?? s.commonSpecCap ?? DEFAULT_SPECS.capAh,
+                specEngWh: c.view?.specEngWh ?? s.commonSpecEng ?? DEFAULT_SPECS.engWh,
+                showRptOverlay: c.view?.showRptOverlay !== false,
+                y2Metric: c.view?.y2Metric || 'dcir',
+                y1Min: c.view?.y1Min ?? null,
+                y1Max: c.view?.y1Max ?? null,
+                y2Min: c.view?.y2Min ?? null,
+                y2Max: c.view?.y2Max ?? null
+              }
+            }))
+          };
+        },
+
+        deserializeProject(rawTextOrObj) {
+          let obj = rawTextOrObj;
+          if (typeof rawTextOrObj === 'string') {
+            try {
+              obj = JSON.parse(rawTextOrObj);
+            } catch (err) {
+              throw new Error('올바른 JSON/.cdat 프로젝트 파일 형식이 아닙니다.');
+            }
+          }
+          if (!obj || typeof obj !== 'object') {
+            throw new Error('프로젝트 파일 내용이 비어 있습니다.');
+          }
+          if (!this.SUPPORTED_SCHEMAS.includes(obj.schema)) {
+            throw new Error(`지원하지 않는 프로젝트 스키마입니다: ${obj.schema || '없음'}`);
+          }
+          if (!Array.isArray(obj.datasets) || !Array.isArray(obj.charts)) {
+            throw new Error('프로젝트 파일에 datasets 또는 charts 배열이 누락되었습니다.');
+          }
+
+          const rawWs = obj.workspace || {};
+          const validPresets = CHART_PRESETS.AXIS_TITLE_PRESETS || {};
+          const defaultAxisTitlePreset = (rawWs.defaultAxisTitlePreset && validPresets[rawWs.defaultAxisTitlePreset])
+            ? rawWs.defaultAxisTitlePreset
+            : (CHART_PRESETS.defaultAxisTitlePreset || 'en_short');
+
+          const workspace = {
+            gridMode: ['1', '2', '2x2'].includes(rawWs.gridMode) ? rawWs.gridMode : '2',
+            syncXAxis: Boolean(rawWs.syncXAxis),
+            commonSpecCap: Number.isFinite(Number(rawWs.commonSpecCap)) && Number(rawWs.commonSpecCap) > 0
+              ? Number(rawWs.commonSpecCap) : DEFAULT_SPECS.capAh,
+            commonSpecEng: Number.isFinite(Number(rawWs.commonSpecEng)) && Number(rawWs.commonSpecEng) > 0
+              ? Number(rawWs.commonSpecEng) : DEFAULT_SPECS.engWh,
+            eolEnabled: Boolean(rawWs.eolEnabled),
+            eolValue: Number.isFinite(Number(rawWs.eolValue)) ? Number(rawWs.eolValue) : DEFAULT_SPECS.eolPct,
+            defaultAxisTitlePreset,
+            defaultTypography: {
+              ...DEFAULT_TYPOGRAPHY,
+              ...(rawWs.defaultTypography || {})
+            },
+            defaultLegendFontSize: Number.isFinite(Number(rawWs.defaultLegendFontSize))
+              ? Number(rawWs.defaultLegendFontSize) : (DEFAULT_LEGEND.fontSize ?? 11.5),
+            activeChartId: rawWs.activeChartId || null
+          };
+
+          const datasets = obj.datasets.map((ds, idx) => {
+            const records = Array.isArray(ds.records) ? cloneJson(ds.records, []) : [];
+            const lf = ds.linkedFiles || {};
+            const stepEndFileName = lf.stepEndFileName || `${ds.displayName || `Cell_${idx + 1}`}.csv`;
+            const stepEndFileSize = Number.isFinite(Number(lf.stepEndFileSize)) ? Number(lf.stepEndFileSize) : null;
+            const linkedFiles = {
+              stepEndFileName: lf.stepEndFileName || null,
+              stepEndFileSize,
+              cycFileName: lf.cycFileName || null,
+              cycFileSize: Number.isFinite(Number(lf.cycFileSize)) ? Number(lf.cycFileSize) : null
+            };
+            const cfg = cloneJson(ds.config, {}) || {};
+            if (!Array.isArray(cfg.mainSteps)) cfg.mainSteps = [];
+            if (!Array.isArray(cfg.rptSteps)) cfg.rptSteps = [];
+            if (!cfg.chargeModeBadge) cfg.chargeModeBadge = '프로젝트 복원';
+            if (!cfg.rptPeriodText) cfg.rptPeriodText = cfg.rptSteps.length ? 'RPT 포함' : '없음';
+            if (!Number.isFinite(cfg.totalCycleCount)) cfg.totalCycleCount = records.length;
+
+            return {
+              id: ds.id || `cell_restored_${Date.now()}_${idx}`,
+              displayName: ds.displayName || `Cell ${idx + 1}`,
+              color: ds.color || '#111827',
+              config: cfg,
+              records,
+              linkedFiles,
+              parsed: {
+                fileName: stepEndFileName,
+                fileSize: stepEndFileSize,
+                encoding: 'Project (.cdat)',
+                rowCount: 0,
+                fromProject: true
+              },
+              cycles: null
+            };
+          });
+
+          const validCellIds = new Set(datasets.map(d => d.id));
+          const charts = obj.charts.map((c, idx) => {
+            const view = c.view || {};
+            return {
+              id: c.id || `chart_restored_${Date.now()}_${idx + 1}`,
+              title: c.title || `그래프 ${idx + 1}`,
+              cellIds: Array.isArray(c.cellIds) ? c.cellIds.filter(id => validCellIds.has(id)) : [],
+              aspectRatio: c.aspectRatio || CHART_PRESETS.defaultAspectRatio || '4:3',
+              axisTitlePreset: (c.axisTitlePreset && validPresets[c.axisTitlePreset])
+                ? c.axisTitlePreset : workspace.defaultAxisTitlePreset,
+              axisTitles: {
+                x: typeof c.axisTitles?.x === 'string' ? c.axisTitles.x : '',
+                y1: typeof c.axisTitles?.y1 === 'string' ? c.axisTitles.y1 : '',
+                y2: typeof c.axisTitles?.y2 === 'string' ? c.axisTitles.y2 : ''
+              },
+              style: {
+                y1: { ...DEFAULT_STYLE.y1, ...(c.style?.y1 || {}) },
+                y2: { ...DEFAULT_STYLE.y2, ...(c.style?.y2 || {}) }
+              },
+              legend: {
+                ...DEFAULT_LEGEND,
+                ...(c.legend || {}),
+                customLabels: cloneJson(c.legend?.customLabels || {}, {})
+              },
+              typography: {
+                ...workspace.defaultTypography,
+                ...(c.typography || {})
+              },
+              kpiCollapsed: Boolean(c.kpiCollapsed),
+              view: {
+                xAxis: view.xAxis || 'totalCycle',
+                xMin: view.xMin ?? null,
+                xMax: view.xMax ?? null,
+                y1Metric: view.y1Metric || 'retention_init',
+                y1Unit: view.y1Unit || 'capacity',
+                y1Basis: view.y1Basis || 'discharge',
+                baseCycle: view.baseCycle ?? null,
+                specCapAh: view.specCapAh ?? workspace.commonSpecCap,
+                specEngWh: view.specEngWh ?? workspace.commonSpecEng,
+                showRptOverlay: view.showRptOverlay !== false,
+                y2Metric: view.y2Metric || 'dcir',
+                y1Min: view.y1Min ?? null,
+                y1Max: view.y1Max ?? null,
+                y2Min: view.y2Min ?? null,
+                y2Max: view.y2Max ?? null
+              }
+            };
+          });
+
+          if (!workspace.activeChartId || !charts.some(c => c.id === workspace.activeChartId)) {
+            workspace.activeChartId = charts[0]?.id || null;
+          }
+
+          return {
+            schema: obj.schema,
+            savedAt: obj.savedAt || null,
+            appVersion: obj.appVersion || null,
+            workspace,
+            datasets,
+            charts
+          };
+        },
+
+        async saveProjectToFile(projectObj, rawFileName) {
+          const fileName = this.normalizeProjectFileName(rawFileName);
+          const jsonText = JSON.stringify(projectObj, null, 2);
+          this.state.lastProjectFileName = fileName;
+
+          let fallbackFromFolder = false;
+          if (this.hasWorkFolder()) {
+            try {
+              const granted = await this.verifyPermission(this.state.dirHandle, 'readwrite');
+              if (granted) {
+                const fileHandle = await this.state.dirHandle.getFileHandle(fileName, { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(jsonText);
+                await writable.close();
+                return {
+                  ok: true,
+                  mode: 'folder',
+                  fileName,
+                  folderName: this.state.folderName,
+                  fallbackFromFolder: false
+                };
+              }
+              fallbackFromFolder = true;
+            } catch (_) {
+              fallbackFromFolder = true;
+            }
+          }
+
+          const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          return {
+            ok: true,
+            mode: 'download',
+            fileName,
+            folderName: null,
+            fallbackFromFolder
+          };
+        },
+
+        async listProjectFilesInFolder() {
+          if (!this.hasWorkFolder()) return { ok: false, files: [] };
+          try {
+            const granted = await this.verifyPermission(this.state.dirHandle, 'read');
+            if (!granted) return { ok: false, files: [] };
+            const files = [];
+            for await (const entry of this.state.dirHandle.values()) {
+              if (entry.kind === 'file' && /\.(cdat|json)$/i.test(entry.name)) {
+                try {
+                  const f = await entry.getFile();
+                  files.push({
+                    name: entry.name,
+                    size: f.size,
+                    lastModified: f.lastModified,
+                    handle: entry
+                  });
+                } catch (_) {
+                  files.push({ name: entry.name, size: null, lastModified: 0, handle: entry });
+                }
+              }
+            }
+            files.sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+            return { ok: true, files };
+          } catch (_) {
+            return { ok: false, files: [] };
+          }
+        },
+
+        async readProjectFileHandle(handle) {
+          const file = await handle.getFile();
+          const text = await file.text();
+          this.state.lastProjectFileName = file.name;
+          return { name: file.name, text };
+        }
+      };
+
+      global.CycleDashboard = global.CycleDashboard || {};
+      global.CycleDashboard.ProjectManager = ProjectManager;
+    })(typeof window !== 'undefined' ? window : globalThis);
+
+
     /* === src/core/ui-controller.js === */
     ((global) => {
       'use strict';
@@ -5255,7 +6992,7 @@
       };
       const DEFAULT_LEGEND = CHART_PRESETS.DEFAULT_LEGEND_CONFIG || {
         visible: true,
-        position: 'top',
+        position: 'inside-tr',
         fontSize: 11.5,
         showY2Prefix: true,
         customLabels: {}
@@ -5270,7 +7007,10 @@
         PatternAnalyzer,
         TemplateMatcher,
         CycleAggregator,
-        ChartRenderer
+        CycParser,
+        FilePairer,
+        ChartRenderer,
+        ProjectManager
       } = global.CycleDashboard || {};
 
       const UiController = {
@@ -5288,10 +7028,14 @@
           sharedKpiCollapsed: false,
           activePropTab: 'metrics',
           defaultAxisTitlePreset: CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
+          defaultTypography: { ...DEFAULT_TYPOGRAPHY },
+          defaultLegendFontSize: DEFAULT_LEGEND.fontSize ?? 11.5,
           commonSpecCap: DEFAULT_SPECS.capAh,
           commonSpecEng: DEFAULT_SPECS.engWh,
           eolEnabled: false,
           eolValue: DEFAULT_SPECS.eolPct,
+          leftPanelWidth: null,
+          rightPanelWidth: null,
           pendingQueue: [],
           currentHitlItem: null,
           chartSeq: 0
@@ -5313,8 +7057,14 @@
               y1: { ...DEFAULT_STYLE.y1 },
               y2: { ...DEFAULT_STYLE.y2 }
             },
-            legend: { ...DEFAULT_LEGEND, customLabels: {} },
-            typography: { ...DEFAULT_TYPOGRAPHY },
+            legend: {
+              ...DEFAULT_LEGEND,
+              fontSize: this.state.defaultLegendFontSize ?? DEFAULT_LEGEND.fontSize ?? 11.5,
+              customLabels: {}
+            },
+            typography: {
+              ...(this.state.defaultTypography || DEFAULT_TYPOGRAPHY)
+            },
             kpiCollapsed: false,
             view: {
               xAxis: 'totalCycle',
@@ -5339,13 +7089,18 @@
         init() {
           this.cacheDom();
           this.loadPreferences();
+          this.applyPanelWidths();
           if (!this.state.charts.length) {
             const first = this.createEmptyChartConfig('그래프 1');
             this.state.charts.push(first);
             this.state.activeChartId = first.id;
           }
           this.bindEvents();
+          this.updateWorkFolderUi();
           this.renderAll();
+          if (ProjectManager && !ProjectManager.hasWorkFolder() && this.dom.workFolderModal) {
+            this.dom.workFolderModal.classList.add('open');
+          }
         },
 
         cacheDom() {
@@ -5353,14 +7108,43 @@
           this.dom = {
             headerStatusDot: $('headerStatusDot'),
             headerStatusText: $('headerStatusText'),
+            projectFileInput: $('projectFileInput'),
+            btnOpenProject: $('btnOpenProject'),
+            btnSaveProject: $('btnSaveProject'),
             btnManageTemplates: $('btnManageTemplates'),
 
+            workspace: document.querySelector('.workspace'),
             leftPanel: $('leftPanel'),
             rightPanel: $('rightPanel'),
+            leftResizer: $('leftResizer'),
+            rightResizer: $('rightResizer'),
             btnToggleLeft: $('btnToggleLeft'),
             btnToggleRight: $('btnToggleRight'),
 
+            workFolderName: $('workFolderName'),
+            btnSelectWorkFolder: $('btnSelectWorkFolder'),
+            workFolderModal: $('workFolderModal'),
+            btnFolderModalClose: $('btnFolderModalClose'),
+            btnFolderLater: $('btnFolderLater'),
+            btnFolderPickNow: $('btnFolderPickNow'),
+
+            saveProjectModal: $('saveProjectModal'),
+            saveProjectTargetHint: $('saveProjectTargetHint'),
+            txtProjectFileName: $('txtProjectFileName'),
+            btnSaveProjClose: $('btnSaveProjClose'),
+            btnSaveProjCancel: $('btnSaveProjCancel'),
+            btnSaveProjConfirm: $('btnSaveProjConfirm'),
+
+            openProjectModal: $('openProjectModal'),
+            openProjectFolderMeta: $('openProjectFolderMeta'),
+            folderProjectList: $('folderProjectList'),
+            btnOpenProjClose: $('btnOpenProjClose'),
+            btnOpenProjBrowse: $('btnOpenProjBrowse'),
+            btnOpenProjCancel: $('btnOpenProjCancel'),
+
             csvFileInput: $('csvFileInput'),
+            linkCsvFileInput: $('linkCsvFileInput'),
+            linkCycFileInput: $('linkCycFileInput'),
             btnAddFiles: $('btnAddFiles'),
             btnLeftTemplates: $('btnLeftTemplates'),
             cellCountBadge: $('cellCountBadge'),
@@ -5442,6 +7226,10 @@
 
             tooltip: $('chartTooltip'),
             dropOverlay: $('dropOverlay'),
+            colorPickerPopover: $('colorPickerPopover'),
+            colorPopSwatches: $('colorPopSwatches'),
+            colorPopRgbInput: $('colorPopRgbInput'),
+            colorPopHexLabel: $('colorPopHexLabel'),
 
             hitlModal: $('hitlModal'),
             hitlModalTitle: $('hitlModalTitle'),
@@ -5493,6 +7281,21 @@
               if (Number.isFinite(parsed.commonSpecEng) && parsed.commonSpecEng > 0) {
                 this.state.commonSpecEng = parsed.commonSpecEng;
               }
+              if (Number.isFinite(parsed.leftPanelWidth) && parsed.leftPanelWidth >= 200 && parsed.leftPanelWidth <= 440) {
+                this.state.leftPanelWidth = parsed.leftPanelWidth;
+              }
+              if (Number.isFinite(parsed.rightPanelWidth) && parsed.rightPanelWidth >= 240 && parsed.rightPanelWidth <= 480) {
+                this.state.rightPanelWidth = parsed.rightPanelWidth;
+              }
+              if (parsed.defaultTypography && typeof parsed.defaultTypography === 'object') {
+                const ts = Number(parsed.defaultTypography.axisTitleSize);
+                const tk = Number(parsed.defaultTypography.axisTickSize);
+                if (Number.isFinite(ts) && ts >= 9 && ts <= 18) this.state.defaultTypography.axisTitleSize = ts;
+                if (Number.isFinite(tk) && tk >= 8 && tk <= 16) this.state.defaultTypography.axisTickSize = tk;
+              }
+              if (Number.isFinite(parsed.defaultLegendFontSize) && parsed.defaultLegendFontSize >= 9 && parsed.defaultLegendFontSize <= 14) {
+                this.state.defaultLegendFontSize = parsed.defaultLegendFontSize;
+              }
               if (this.dom.commonSpecCapInput) this.dom.commonSpecCapInput.value = this.state.commonSpecCap;
               if (this.dom.commonSpecEngInput) this.dom.commonSpecEngInput.value = this.state.commonSpecEng;
             }
@@ -5504,10 +7307,97 @@
             localStorage.setItem(this.PREFS_KEY, JSON.stringify({
               gridMode: this.state.gridMode,
               defaultAxisTitlePreset: this.state.defaultAxisTitlePreset,
+              defaultTypography: this.state.defaultTypography,
+              defaultLegendFontSize: this.state.defaultLegendFontSize,
               commonSpecCap: this.state.commonSpecCap,
-              commonSpecEng: this.state.commonSpecEng
+              commonSpecEng: this.state.commonSpecEng,
+              leftPanelWidth: this.state.leftPanelWidth,
+              rightPanelWidth: this.state.rightPanelWidth
             }));
           } catch (_) {}
+        },
+
+        applyPanelWidths() {
+          const rootStyle = document.documentElement?.style;
+          if (rootStyle) {
+            if (Number.isFinite(this.state.leftPanelWidth)) {
+              rootStyle.setProperty('--left-w', `${Math.round(this.state.leftPanelWidth)}px`);
+            } else {
+              rootStyle.removeProperty('--left-w');
+            }
+            if (Number.isFinite(this.state.rightPanelWidth)) {
+              rootStyle.setProperty('--right-w', `${Math.round(this.state.rightPanelWidth)}px`);
+            } else {
+              rootStyle.removeProperty('--right-w');
+            }
+          }
+          if (this.dom.leftResizer && this.dom.leftPanel) {
+            this.dom.leftResizer.classList.toggle('disabled', this.dom.leftPanel.classList.contains('collapsed'));
+          }
+          if (this.dom.rightResizer && this.dom.rightPanel) {
+            this.dom.rightResizer.classList.toggle('disabled', this.dom.rightPanel.classList.contains('collapsed'));
+          }
+        },
+
+        _bindPanelResizer(resizerEl, side) {
+          if (!resizerEl) return;
+          const isLeft = side === 'left';
+          const minW = isLeft ? 200 : 240;
+          const maxW = isLeft ? 440 : 480;
+
+          resizerEl.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            const panelEl = isLeft ? this.dom.leftPanel : this.dom.rightPanel;
+            const otherPanelEl = isLeft ? this.dom.rightPanel : this.dom.leftPanel;
+            if (!panelEl || panelEl.classList.contains('collapsed')) return;
+
+            e.preventDefault();
+            const startX = e.clientX;
+            const startW = panelEl.getBoundingClientRect().width;
+            const workspaceW = (this.dom.workspace?.clientWidth || window.innerWidth) - 40;
+            const otherW = otherPanelEl ? otherPanelEl.getBoundingClientRect().width : 0;
+            const maxAllowed = Math.max(minW, Math.min(maxW, workspaceW - otherW - 340));
+
+            resizerEl.classList.add('dragging');
+            document.body.classList.add('panel-resizing');
+            let rafPending = false;
+
+            const onMove = (ev) => {
+              const delta = isLeft ? (ev.clientX - startX) : (startX - ev.clientX);
+              const nextW = Math.round(Math.min(maxAllowed, Math.max(minW, startW + delta)));
+              if (isLeft) this.state.leftPanelWidth = nextW;
+              else this.state.rightPanelWidth = nextW;
+              this.applyPanelWidths();
+
+              if (!rafPending) {
+                rafPending = true;
+                requestAnimationFrame(() => {
+                  rafPending = false;
+                  this.redrawAllCharts();
+                });
+              }
+            };
+
+            const onUp = () => {
+              window.removeEventListener('mousemove', onMove);
+              window.removeEventListener('mouseup', onUp);
+              resizerEl.classList.remove('dragging');
+              document.body.classList.remove('panel-resizing');
+              this.savePreferences();
+              this.redrawAllCharts();
+            };
+
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+          });
+
+          resizerEl.addEventListener('dblclick', () => {
+            if (isLeft) this.state.leftPanelWidth = null;
+            else this.state.rightPanelWidth = null;
+            this.applyPanelWidths();
+            this.savePreferences();
+            this.redrawAllCharts();
+          });
         },
 
         getActiveChart() {
@@ -5534,6 +7424,37 @@
             }
           });
 
+          d.linkCsvFileInput?.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            const dsId = this._linkingDatasetId;
+            this._linkingDatasetId = null;
+            e.target.value = '';
+            if (!file || !dsId) return;
+            const ds = this.state.datasets.find(x => x.id === dsId);
+            if (!ds) return;
+            try {
+              const buf = await file.arrayBuffer();
+              const { text, encoding } = DataUtils.decodeBuffer(buf);
+              const parsed = CsvParser.parse(text, file.name, encoding);
+              parsed.fileSize = file.size;
+              this.enqueueParsedDataset(parsed, this.state.activeChartId, { existingDatasetId: ds.id });
+              this.processPendingQueue();
+            } catch (err) {
+              this.showToast(`${file.name}: ${err.message}`, 'error');
+            }
+          });
+
+          d.linkCycFileInput?.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            const dsId = this._linkingDatasetId;
+            this._linkingDatasetId = null;
+            e.target.value = '';
+            if (!file || !dsId) return;
+            const ds = this.state.datasets.find(x => x.id === dsId);
+            if (!ds) return;
+            await this.attachAndIndexCyc(ds, file);
+          });
+
           let dragDepth = 0;
           window.addEventListener('dragenter', (e) => {
             if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) {
@@ -5552,24 +7473,28 @@
             d.dropOverlay.classList.remove('visible');
             const cardEl = e.target.closest?.('.multi-chart-card');
             const targetChartId = cardEl?.dataset?.chartId || this.state.activeChartId;
-            const files = [...(e.dataTransfer?.files || [])].filter(f => /\.(csv|txt)$/i.test(f.name));
+            const files = [...(e.dataTransfer?.files || [])].filter(f => /\.(csv|txt|cyc)$/i.test(f.name));
             if (files.length) {
               this.ingestFiles(files, targetChartId);
             } else if (e.dataTransfer?.files?.length) {
-              this.showToast('CSV 또는 TXT 형식의 StepEnd 파일을 드롭해 주세요.', 'warn');
+              this.showToast('CSV, TXT 또는 .cyc 형식의 파일을 드롭해 주세요.', 'warn');
             }
           });
 
           d.btnToggleLeft.addEventListener('click', () => {
             d.leftPanel.classList.toggle('collapsed');
             d.btnToggleLeft.textContent = d.leftPanel.classList.contains('collapsed') ? '▶' : '◀';
+            this.applyPanelWidths();
             setTimeout(() => this.redrawAllCharts(), 180);
           });
           d.btnToggleRight.addEventListener('click', () => {
             d.rightPanel.classList.toggle('collapsed');
             d.btnToggleRight.textContent = d.rightPanel.classList.contains('collapsed') ? '◀' : '▶';
+            this.applyPanelWidths();
             setTimeout(() => this.redrawAllCharts(), 180);
           });
+          this._bindPanelResizer(d.leftResizer, 'left');
+          this._bindPanelResizer(d.rightResizer, 'right');
 
           d.btnAddChart.addEventListener('click', () => this.addEmptyChart());
           d.gridModeSegmented.querySelectorAll('button').forEach(btn => {
@@ -5830,12 +7755,64 @@
             this.redrawSingleChart(chart.id);
           });
 
+          d.colorPickerPopover?.addEventListener('click', (e) => e.stopPropagation());
+
           document.addEventListener('click', (e) => {
-            if (e.target.closest('.font-popover-wrap')) return;
-            this.closeAllFontPopovers();
+            if (!e.target.closest('.font-popover-wrap')) {
+              this.closeAllFontPopovers();
+            }
+            if (!e.target.closest('#colorPickerPopover') && !e.target.closest('.cell-color-btn')) {
+              this.closeColorPopover();
+            }
           });
           document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') this.closeAllFontPopovers();
+            if (e.key === 'Escape') {
+              this.closeAllFontPopovers();
+              this.closeColorPopover();
+              d.workFolderModal?.classList.remove('open');
+              d.saveProjectModal?.classList.remove('open');
+              d.openProjectModal?.classList.remove('open');
+            }
+          });
+
+          d.btnSelectWorkFolder?.addEventListener('click', () => this.handlePickWorkFolder());
+          d.btnFolderModalClose?.addEventListener('click', () => d.workFolderModal.classList.remove('open'));
+          d.btnFolderLater?.addEventListener('click', () => d.workFolderModal.classList.remove('open'));
+          d.btnFolderPickNow?.addEventListener('click', async () => {
+            const res = await this.handlePickWorkFolder();
+            if (!res?.cancelled) {
+              d.workFolderModal.classList.remove('open');
+            }
+          });
+
+          d.btnSaveProject?.addEventListener('click', () => this.openSaveProjectModal());
+          d.btnSaveProjClose?.addEventListener('click', () => d.saveProjectModal.classList.remove('open'));
+          d.btnSaveProjCancel?.addEventListener('click', () => d.saveProjectModal.classList.remove('open'));
+          d.btnSaveProjConfirm?.addEventListener('click', () => this.executeSaveProject());
+          d.txtProjectFileName?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              this.executeSaveProject();
+            }
+          });
+
+          d.btnOpenProject?.addEventListener('click', () => this.handleOpenProjectClick());
+          d.btnOpenProjClose?.addEventListener('click', () => d.openProjectModal.classList.remove('open'));
+          d.btnOpenProjCancel?.addEventListener('click', () => d.openProjectModal.classList.remove('open'));
+          d.btnOpenProjBrowse?.addEventListener('click', () => {
+            d.openProjectModal.classList.remove('open');
+            d.projectFileInput?.click();
+          });
+          d.projectFileInput?.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+              const text = await file.text();
+              this.restoreProjectFromText(text, file.name);
+            } catch (err) {
+              this.showToast(err.message || '프로젝트 파일을 읽지 못했습니다.', 'error');
+            }
+            e.target.value = '';
           });
 
           d.btnExportCsv.addEventListener('click', () => this.exportCleanedCsv());
@@ -5843,6 +7820,15 @@
           d.btnQuickEditPattern.addEventListener('click', () => {
             const ds = this.state.datasets.find(x => x.id === this.state.selectedDatasetId) || this.state.datasets[0];
             if (!ds) return;
+            if (!ds.cycles || !ds.cycles.length) {
+              this.showToast(
+                !ds.parsed && ds.cycState
+                  ? 'CSV 파일을 먼저 연결하면 스텝 패턴을 설정할 수 있습니다.'
+                  : '프로젝트(.cdat)로 복원된 셀은 원본 CSV가 없어 스텝 패턴 재설정을 할 수 없습니다.',
+                'warn'
+              );
+              return;
+            }
             this.openHitlModal({
               existingDatasetId: ds.id,
               targetChartId: null,
@@ -5916,6 +7902,207 @@
           window.addEventListener('resize', () => this.redrawAllCharts());
         },
 
+        updateWorkFolderUi() {
+          const d = this.dom;
+          if (!ProjectManager || !d.workFolderName || !d.btnSelectWorkFolder) return;
+          const connected = ProjectManager.hasWorkFolder();
+          d.workFolderName.textContent = ProjectManager.getFolderDisplayName();
+          d.workFolderName.title = connected
+            ? `연결된 작업 폴더: ${ProjectManager.state.folderName}`
+            : '브라우저 파일 다운로드/선택 방식';
+          d.workFolderName.classList.toggle('empty', !connected);
+          d.btnSelectWorkFolder.textContent = connected ? '폴더 변경' : '폴더 지정';
+        },
+
+        async handlePickWorkFolder() {
+          if (!ProjectManager) return null;
+          const res = await ProjectManager.pickWorkFolder();
+          this.updateWorkFolderUi();
+          if (res.ok) {
+            this.showToast(`작업 폴더 '${res.folderName}'이 연결되었습니다.`, 'success');
+          } else if (res.fallback) {
+            this.showToast(res.reason || '폴더 연결을 사용할 수 없어 파일 다운로드 방식으로 동작합니다.', 'warn');
+          }
+          return res;
+        },
+
+        openSaveProjectModal() {
+          if (!ProjectManager) return;
+          const d = this.dom;
+          d.txtProjectFileName.value = ProjectManager.suggestProjectFileName();
+          if (d.saveProjectTargetHint) {
+            const targetText = ProjectManager.hasWorkFolder()
+              ? `저장 위치: 작업 폴더 (${ProjectManager.state.folderName})`
+              : '저장 방식: 브라우저 파일 다운로드 (.cdat)';
+            d.saveProjectTargetHint.innerHTML = `<span class="meta-tag">${targetText}</span>`;
+          }
+          d.saveProjectModal.classList.add('open');
+          setTimeout(() => {
+            d.txtProjectFileName?.focus();
+            d.txtProjectFileName?.select();
+          }, 20);
+        },
+
+        async executeSaveProject() {
+          if (!ProjectManager) return;
+          const d = this.dom;
+          const projectObj = ProjectManager.serializeProject(this.state, global.CYCLE_BUILD_INFO);
+          const res = await ProjectManager.saveProjectToFile(projectObj, d.txtProjectFileName.value);
+          d.saveProjectModal.classList.remove('open');
+          if (res.mode === 'folder') {
+            this.showToast(`'${res.folderName}' 폴더에 '${res.fileName}' 저장 완료`, 'success');
+          } else if (res.fallbackFromFolder) {
+            this.showToast(`폴더 쓰기 제한으로 '${res.fileName}' 파일을 다운로드했습니다.`, 'warn');
+          } else {
+            this.showToast(`프로젝트 파일 '${res.fileName}'이 다운로드되었습니다.`, 'success');
+          }
+        },
+
+        async handleOpenProjectClick() {
+          if (!ProjectManager) return;
+          if (ProjectManager.hasWorkFolder()) {
+            const listed = await ProjectManager.listProjectFilesInFolder();
+            if (listed.ok && listed.files.length > 0) {
+              this.openFolderProjectModal(listed.files);
+              return;
+            }
+            if (listed.ok && listed.files.length === 0) {
+              this.showToast(`'${ProjectManager.state.folderName}' 폴더에 .cdat/.json 파일이 없어 파일 선택창을 엽니다.`, 'warn');
+            }
+          }
+          this.dom.projectFileInput?.click();
+        },
+
+        openFolderProjectModal(files) {
+          const d = this.dom;
+          d.openProjectFolderMeta.innerHTML = `<span class="meta-tag">작업 폴더: ${ProjectManager.state.folderName}</span><span class="meta-tag">${files.length}개 프로젝트</span>`;
+          d.folderProjectList.innerHTML = '';
+
+          for (const f of files) {
+            const row = document.createElement('div');
+            row.className = 'project-file-row';
+
+            const info = document.createElement('div');
+            info.className = 'project-file-info';
+            const kb = Number.isFinite(f.size) ? `${(f.size / 1024).toFixed(1)} KB` : '-';
+            const dt = f.lastModified ? new Date(f.lastModified).toLocaleString('ko-KR') : '-';
+            info.innerHTML = `
+              <div class="project-file-name" title="${f.name}">${f.name}</div>
+              <div class="project-file-meta">${kb} · ${dt}</div>
+            `;
+
+            const btnOpen = document.createElement('button');
+            btnOpen.type = 'button';
+            btnOpen.className = 'btn-primary btn-xs';
+            btnOpen.textContent = '열기';
+            btnOpen.addEventListener('click', async () => {
+              try {
+                const loaded = await ProjectManager.readProjectFileHandle(f.handle);
+                d.openProjectModal.classList.remove('open');
+                this.restoreProjectFromText(loaded.text, loaded.name);
+              } catch (err) {
+                this.showToast(err.message || '프로젝트 파일을 여는 데 실패했습니다.', 'error');
+              }
+            });
+
+            row.appendChild(info);
+            row.appendChild(btnOpen);
+            d.folderProjectList.appendChild(row);
+          }
+          d.openProjectModal.classList.add('open');
+        },
+
+        restoreProjectFromText(rawText, sourceFileName = '') {
+          if (!ProjectManager) return;
+          const restored = ProjectManager.deserializeProject(rawText);
+          if (sourceFileName) ProjectManager.state.lastProjectFileName = sourceFileName;
+
+          const ws = restored.workspace;
+          this.state.datasets = restored.datasets.map(ds => ({ ...ds, cycState: null }));
+          this.state.charts = restored.charts.length ? restored.charts : [this.createEmptyChartConfig('그래프 1')];
+          this.state.charts.forEach(c => this.ensureChartDisplayDefaults(c));
+          this.state.chartSeq = Math.max(this.state.chartSeq, this.state.charts.length);
+          this.state.activeChartId = ws.activeChartId && this.state.charts.some(c => c.id === ws.activeChartId)
+            ? ws.activeChartId : this.state.charts[0].id;
+          this.state.selectedDatasetId = this.state.datasets[0]?.id || null;
+          this.state.focusedChartId = null;
+
+          this.state.gridMode = ws.gridMode;
+          this.state.syncXAxis = ws.syncXAxis;
+          this.state.syncedXRange = null;
+          this.state.commonSpecCap = ws.commonSpecCap;
+          this.state.commonSpecEng = ws.commonSpecEng;
+          this.state.eolEnabled = ws.eolEnabled;
+          this.state.eolValue = ws.eolValue;
+          this.state.defaultAxisTitlePreset = ws.defaultAxisTitlePreset;
+          this.state.defaultTypography = { ...ws.defaultTypography };
+          this.state.defaultLegendFontSize = ws.defaultLegendFontSize;
+
+          if (this.dom.commonSpecCapInput) this.dom.commonSpecCapInput.value = this.state.commonSpecCap;
+          if (this.dom.commonSpecEngInput) this.dom.commonSpecEngInput.value = this.state.commonSpecEng;
+          if (this.dom.eolLineEnabledCheck) this.dom.eolLineEnabledCheck.checked = this.state.eolEnabled;
+          if (this.dom.eolLineValueInput) this.dom.eolLineValueInput.value = this.state.eolValue;
+
+          this.savePreferences();
+          this.renderAll();
+          this.showToast(
+            `프로젝트 '${sourceFileName || '불러오기'}' 복원 완료 (셀 ${this.state.datasets.length}개 · 그래프 ${this.state.charts.length}개)`,
+            'success'
+          );
+
+          if (ProjectManager.hasWorkFolder()) {
+            this.autoReconnectCycFromWorkFolder();
+          }
+        },
+
+        async autoReconnectCycFromWorkFolder() {
+          if (!ProjectManager?.hasWorkFolder() || !CycParser) return 0;
+          const targets = this.state.datasets.filter(
+            ds => ds.linkedFiles?.cycFileName && !ds.cycState?.index
+          );
+          if (!targets.length) return 0;
+
+          const dirHandle = ProjectManager.state.dirHandle;
+          try {
+            const granted = await ProjectManager.verifyPermission(dirHandle, 'read');
+            if (!granted) return 0;
+
+            const cycEntries = [];
+            const byLowerName = new Map();
+            for await (const entry of dirHandle.values()) {
+              if (entry.kind === 'file' && /\.cyc$/i.test(entry.name)) {
+                cycEntries.push(entry);
+                byLowerName.set(entry.name.toLowerCase(), entry);
+              }
+            }
+            if (!cycEntries.length) return 0;
+
+            let reconnected = 0;
+            for (const ds of targets) {
+              const wantedName = ds.linkedFiles.cycFileName;
+              let entry = byLowerName.get(wantedName.toLowerCase()) || null;
+              if (!entry && FilePairer) {
+                entry = cycEntries.find(e => FilePairer.isMatchingFileName(wantedName, e.name)) || null;
+              }
+              if (!entry) continue;
+              try {
+                const cycFile = await entry.getFile();
+                const ok = await this.attachAndIndexCyc(ds, cycFile, { silent: true });
+                if (ok) reconnected++;
+              } catch (_) {
+                // Skip unreadable individual file without interrupting project restore
+              }
+            }
+
+            if (reconnected > 0) {
+              this.showToast(`작업 폴더에서 .cyc 파일 ${reconnected}개를 자동 재연결했습니다.`, 'success');
+            }
+            return reconnected;
+          } catch (_) {
+            return 0;
+          }
+        },
+
         addEmptyChart() {
           const chart = this.createEmptyChartConfig();
           this.state.charts.push(chart);
@@ -5963,30 +8150,226 @@
           this.renderAll();
         },
 
+        _updateCellCycProgressDom(dsId, pct) {
+          const el = this.dom.cellList?.querySelector(`[data-cyc-progress-id="${dsId}"]`);
+          if (el) {
+            el.textContent = `CYC 인덱싱 ${pct}%...`;
+          }
+        },
+
+        async attachAndIndexCyc(ds, cycFile, options = {}) {
+          if (!ds || !cycFile || !CycParser) return false;
+          ds.linkedFiles = ds.linkedFiles || {
+            stepEndFileName: ds.parsed?.fileName || null,
+            stepEndFileSize: Number.isFinite(ds.parsed?.fileSize) ? ds.parsed.fileSize : null,
+            cycFileName: null,
+            cycFileSize: null
+          };
+          ds.linkedFiles.cycFileName = cycFile.name;
+          ds.linkedFiles.cycFileSize = Number.isFinite(cycFile.size) ? cycFile.size : null;
+
+          ds.cycState = {
+            status: 'indexing',
+            progress: 0,
+            file: cycFile,
+            index: null,
+            map: null,
+            validation: null,
+            error: null
+          };
+          this.renderCellList();
+          if (this.state.selectedDatasetId === ds.id) this.renderSelectedPatternCard();
+
+          let lastPct = -1;
+          try {
+            const cycIndex = await CycParser.indexFile(cycFile, (pct) => {
+              const rounded = Math.max(0, Math.min(100, Math.round(pct || 0)));
+              if (rounded === 100 || rounded - lastPct >= 5) {
+                lastPct = rounded;
+                if (ds.cycState) ds.cycState.progress = rounded;
+                this._updateCellCycProgressDom(ds.id, rounded);
+              }
+            });
+
+            let mapped = null;
+            if (FilePairer && ds.cycles && ds.cycles.length) {
+              mapped = FilePairer.mapStepsToCyc(ds.cycles, cycIndex);
+            }
+
+            ds.cycState = {
+              status: 'ready',
+              progress: 100,
+              file: cycFile,
+              index: cycIndex,
+              map: mapped,
+              validation: mapped ? mapped.validation : null,
+              error: null
+            };
+            this.renderCellList();
+            if (this.state.selectedDatasetId === ds.id) this.renderSelectedPatternCard();
+
+            if (!options.silent) {
+              const stepCount = cycIndex.stepRanges?.length || 0;
+              if (mapped?.validation) {
+                const vStatus = mapped.validation.status;
+                const toastType = vStatus === 'verified' ? 'success' : (vStatus === 'partial' ? 'warn' : 'error');
+                this.showToast(
+                  options.toastPrefix
+                    ? `${options.toastPrefix} (${stepCount} 스텝 · ${mapped.validation.message})`
+                    : `'${ds.displayName}' .cyc 연결 완료 (${stepCount} 스텝 · ${mapped.validation.message})`,
+                  toastType
+                );
+              } else {
+                this.showToast(
+                  options.toastPrefix
+                    ? `${options.toastPrefix} (${stepCount} 스텝 인덱싱)`
+                    : `'${ds.displayName}' .cyc 인덱싱 완료 (${stepCount} 스텝)`,
+                  'success'
+                );
+              }
+            }
+            return true;
+          } catch (err) {
+            ds.cycState = {
+              status: 'error',
+              progress: 0,
+              file: cycFile,
+              index: null,
+              map: null,
+              validation: null,
+              error: err?.message || '.cyc 인덱싱 실패'
+            };
+            this.renderCellList();
+            if (this.state.selectedDatasetId === ds.id) this.renderSelectedPatternCard();
+            if (!options.silent) {
+              this.showToast(`${cycFile.name}: ${err?.message || '.cyc 파싱 실패'}`, 'error');
+            }
+            return false;
+          }
+        },
+
+        _findMatchingDatasetForCyc(cycFile) {
+          if (!FilePairer || !cycFile) return null;
+          const candidates = this.state.datasets.filter(ds => {
+            const refName = ds.linkedFiles?.stepEndFileName || ds.parsed?.fileName || ds.linkedFiles?.cycFileName || ds.displayName;
+            return FilePairer.isMatchingFileName(refName, cycFile.name);
+          });
+          if (!candidates.length) return null;
+          return candidates.find(ds => !ds.cycState?.index) || candidates[0];
+        },
+
+        _findMatchingCycOnlyDatasetForCsv(csvFile) {
+          if (!FilePairer || !csvFile) return null;
+          return this.state.datasets.find(ds =>
+            (!ds.records || ds.records.length === 0) &&
+            !ds.parsed?.fileName &&
+            ds.linkedFiles?.cycFileName &&
+            FilePairer.isMatchingFileName(csvFile.name, ds.linkedFiles.cycFileName)
+          ) || null;
+        },
+
         async ingestFiles(files, targetChartId = null) {
-          for (const file of files) {
+          const fileList = Array.from(files || []);
+          const grouped = FilePairer
+            ? FilePairer.pairFiles(fileList)
+            : { pairs: [], csvOnly: fileList.filter(f => /\.(csv|txt)$/i.test(f.name)), cycOnly: [] };
+
+          for (const pair of grouped.pairs) {
+            try {
+              const buf = await pair.csvFile.arrayBuffer();
+              const { text, encoding } = DataUtils.decodeBuffer(buf);
+              const parsed = CsvParser.parse(text, pair.csvFile.name, encoding);
+              parsed.fileSize = pair.csvFile.size;
+              this.enqueueParsedDataset(parsed, targetChartId, { cycFile: pair.cycFile });
+            } catch (err) {
+              this.showToast(`${pair.csvFile.name}: ${err.message}`, 'error');
+            }
+          }
+
+          for (const file of grouped.csvOnly) {
             try {
               const buf = await file.arrayBuffer();
               const { text, encoding } = DataUtils.decodeBuffer(buf);
               const parsed = CsvParser.parse(text, file.name, encoding);
-              this.enqueueParsedDataset(parsed, targetChartId);
+              parsed.fileSize = file.size;
+              const matchedCycOnly = this._findMatchingCycOnlyDatasetForCsv(file);
+              this.enqueueParsedDataset(parsed, targetChartId, {
+                existingDatasetId: matchedCycOnly ? matchedCycOnly.id : null
+              });
             } catch (err) {
               this.showToast(`${file.name}: ${err.message}`, 'error');
             }
           }
+
+          const cycTasks = [];
+          let addedCycOnly = false;
+          for (const cycFile of grouped.cycOnly) {
+            const matchedDs = this._findMatchingDatasetForCyc(cycFile);
+            if (matchedDs) {
+              cycTasks.push({
+                ds: matchedDs,
+                file: cycFile,
+                toastPrefix: `'${matchedDs.displayName}'에 .cyc 자동 연결 완료`
+              });
+            } else {
+              const idx = this.state.datasets.length;
+              const palette = DataUtils.ENGINEERING_PALETTE;
+              const baseName = cycFile.name.replace(/\.[^/.]+$/, '');
+              const ds = {
+                id: `cell_${Date.now()}_${idx}`,
+                displayName: baseName,
+                color: palette[idx % palette.length],
+                parsed: null,
+                cycles: null,
+                config: {
+                  mainSteps: [],
+                  rptSteps: [],
+                  chargeModeBadge: '.cyc 단독',
+                  rptPeriodText: '없음',
+                  totalCycleCount: 0,
+                  rptCycleCount: 0
+                },
+                records: [],
+                linkedFiles: {
+                  stepEndFileName: null,
+                  stepEndFileSize: null,
+                  cycFileName: cycFile.name,
+                  cycFileSize: Number.isFinite(cycFile.size) ? cycFile.size : null
+                },
+                cycState: null
+              };
+              this.state.datasets.push(ds);
+              this.state.selectedDatasetId = ds.id;
+              addedCycOnly = true;
+              cycTasks.push({
+                ds,
+                file: cycFile,
+                toastPrefix: `'${ds.displayName}' .cyc 단독 셀 등록 완료`
+              });
+            }
+          }
+
+          if (addedCycOnly) {
+            this.renderAll();
+          }
           this.processPendingQueue();
+
+          for (const task of cycTasks) {
+            await this.attachAndIndexCyc(task.ds, task.file, { toastPrefix: task.toastPrefix });
+          }
         },
 
-        enqueueParsedDataset(parsed, targetChartId = null) {
+        enqueueParsedDataset(parsed, targetChartId = null, opts = {}) {
           const analyzed = PatternAnalyzer.analyze(parsed);
           const match = TemplateMatcher.findAndBindMatch(analyzed.config);
           const config = match ? match.boundConfig : analyzed.config;
           this.state.pendingQueue.push({
-            existingDatasetId: null,
+            existingDatasetId: opts.existingDatasetId || null,
             targetChartId,
             parsed,
             cycles: analyzed.cycles,
-            config
+            config,
+            cycFile: opts.cycFile || null
           });
         },
 
@@ -6006,7 +8389,7 @@
         openHitlModal(item) {
           this.state.currentHitlItem = item;
           const d = this.dom;
-          const { parsed, config, existingDatasetId } = item;
+          const { parsed, config, existingDatasetId, cycFile } = item;
 
           const remaining = this.state.pendingQueue.length;
           d.hitlModalTitle.textContent = `평가 패턴 자동 분석 확인 — ${parsed.fileName}`;
@@ -6016,6 +8399,9 @@
             `<span class="meta-tag">${parsed.rowCount.toLocaleString()} 스텝</span>`,
             `<span class="meta-tag">${config.totalCycleCount} 사이클</span>`
           ];
+          if (cycFile) {
+            metaTags.push(`<span class="meta-tag matched">🔗 .cyc 페어링: ${cycFile.name}</span>`);
+          }
           if (remaining > 0) {
             metaTags.push(`<span class="meta-tag">대기 파일 +${remaining}개</span>`);
           }
@@ -6226,7 +8612,7 @@
           const item = this.state.currentHitlItem;
           if (!item) return;
 
-          const { existingDatasetId, targetChartId, parsed, cycles, config } = item;
+          const { existingDatasetId, targetChartId, parsed, cycles, config, cycFile } = item;
           const records = CycleAggregator.aggregate(cycles, config);
           const baseName = parsed.fileName.replace(/\.[^/.]+$/, '');
           const customDisplayName = (this.dom.hitlDisplayNameInput?.value || '').trim() || baseName;
@@ -6241,16 +8627,58 @@
             this.showToast(`템플릿 '${tpl.name}'이 저장되었습니다.`, 'success');
           }
 
+          let targetDs = null;
+          let pendingAttachCyc = null;
+
           if (existingDatasetId) {
             const ds = this.state.datasets.find(d => d.id === existingDatasetId);
             if (ds) {
+              const hadCsv = Boolean((ds.records && ds.records.length) || ds.parsed?.fileName);
               ds.displayName = customDisplayName;
+              ds.parsed = parsed;
+              ds.cycles = cycles;
               ds.config = config;
               ds.records = records;
-            }
-            const activeChart = this.getActiveChart();
-            if (activeChart && selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
-              activeChart.axisTitlePreset = selectedPreset;
+              ds.linkedFiles = ds.linkedFiles || {
+                stepEndFileName: null,
+                stepEndFileSize: null,
+                cycFileName: null,
+                cycFileSize: null
+              };
+              ds.linkedFiles.stepEndFileName = parsed.fileName || ds.linkedFiles.stepEndFileName;
+              if (Number.isFinite(parsed.fileSize)) ds.linkedFiles.stepEndFileSize = parsed.fileSize;
+
+              if (cycFile) {
+                pendingAttachCyc = { ds, file: cycFile };
+              } else if (ds.cycState?.index && FilePairer) {
+                const mapped = FilePairer.mapStepsToCyc(cycles, ds.cycState.index);
+                ds.cycState.map = mapped;
+                ds.cycState.validation = mapped.validation;
+                if (!hadCsv) {
+                  const vStatus = mapped.validation.status;
+                  const toastType = vStatus === 'verified' ? 'success' : (vStatus === 'partial' ? 'warn' : 'error');
+                  this.showToast(`'${ds.displayName}' CSV 연결 및 매핑 완료 (${mapped.validation.message})`, toastType);
+                }
+              }
+
+              if (!hadCsv) {
+                const targetChart = this.state.charts.find(c => c.id === (targetChartId || this.state.activeChartId)) || this.getActiveChart();
+                if (targetChart) {
+                  if (selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+                    targetChart.axisTitlePreset = selectedPreset;
+                  }
+                  if (!targetChart.cellIds.includes(ds.id)) {
+                    targetChart.cellIds.push(ds.id);
+                    this.state.activeChartId = targetChart.id;
+                  }
+                }
+              } else {
+                const activeChart = this.getActiveChart();
+                if (activeChart && selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+                  activeChart.axisTitlePreset = selectedPreset;
+                }
+              }
+              targetDs = ds;
             }
           } else {
             const idx = this.state.datasets.length;
@@ -6262,10 +8690,19 @@
               parsed,
               cycles,
               config,
-              records
+              records,
+              linkedFiles: {
+                stepEndFileName: parsed.fileName || null,
+                stepEndFileSize: Number.isFinite(parsed.fileSize) ? parsed.fileSize : null,
+                cycFileName: cycFile ? cycFile.name : null,
+                cycFileSize: cycFile && Number.isFinite(cycFile.size) ? cycFile.size : null
+              },
+              cycState: null
             };
             this.state.datasets.push(ds);
             this.state.selectedDatasetId = ds.id;
+            targetDs = ds;
+            if (cycFile) pendingAttachCyc = { ds, file: cycFile };
 
             const targetChart = this.state.charts.find(c => c.id === (targetChartId || this.state.activeChartId)) || this.getActiveChart();
             if (targetChart) {
@@ -6282,6 +8719,9 @@
           this.dom.hitlModal.classList.remove('open');
           this.state.currentHitlItem = null;
           this.renderAll();
+          if (pendingAttachCyc && targetDs) {
+            this.attachAndIndexCyc(pendingAttachCyc.ds, pendingAttachCyc.file);
+          }
           this.processPendingQueue();
         },
 
@@ -6321,6 +8761,74 @@
           d.btnSyncXAxis.textContent = `X축 동기화: ${this.state.syncXAxis && chartsCount >= 2 ? 'ON' : 'OFF'}`;
         },
 
+        openColorPopover(anchorEl, currentColor, onSelectColor) {
+          const pop = this.dom.colorPickerPopover;
+          const swatchBox = this.dom.colorPopSwatches;
+          const rgbInput = this.dom.colorPopRgbInput;
+          const hexLabel = this.dom.colorPopHexLabel;
+          if (!pop || !swatchBox || !rgbInput) return;
+
+          if (pop.classList.contains('open') && this._activeColorAnchor === anchorEl) {
+            this.closeColorPopover();
+            return;
+          }
+          this._activeColorAnchor = anchorEl;
+
+          const swatches = CHART_PRESETS.quickColorSwatches || [
+            { hex: '#111827', name: '검정' },
+            { hex: '#DC2626', name: '빨강' },
+            { hex: '#2563EB', name: '파랑' },
+            { hex: '#16A34A', name: '초록' },
+            { hex: '#EA580C', name: '주황' },
+            { hex: '#7C3AED', name: '보라' },
+            { hex: '#0891B2', name: '청록' },
+            { hex: '#64748B', name: '회색' },
+            { hex: '#1E3A5F', name: '남색' },
+            { hex: '#BE123C', name: '자주' }
+          ];
+
+          const normCur = String(currentColor || '#111827').toUpperCase();
+          swatchBox.innerHTML = '';
+          for (const sw of swatches) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `color-swatch-btn${sw.hex.toUpperCase() === normCur ? ' active' : ''}`;
+            btn.style.background = sw.hex;
+            btn.title = `${sw.name} (${sw.hex})`;
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              onSelectColor(sw.hex);
+              this.closeColorPopover();
+            });
+            swatchBox.appendChild(btn);
+          }
+
+          rgbInput.value = /^#[0-9a-f]{6}$/i.test(normCur) ? normCur : '#111827';
+          if (hexLabel) hexLabel.textContent = rgbInput.value.toUpperCase();
+          rgbInput.oninput = () => {
+            const nextHex = rgbInput.value;
+            if (hexLabel) hexLabel.textContent = nextHex.toUpperCase();
+            swatchBox.querySelectorAll('.color-swatch-btn').forEach(b => b.classList.remove('active'));
+            onSelectColor(nextHex);
+          };
+
+          pop.classList.add('open');
+          const rect = anchorEl.getBoundingClientRect();
+          const popW = pop.offsetWidth || 196;
+          const popH = pop.offsetHeight || 136;
+          const left = Math.min(window.innerWidth - popW - 10, Math.max(8, rect.left));
+          const top = (rect.bottom + 6 + popH <= window.innerHeight - 8)
+            ? (rect.bottom + 6)
+            : Math.max(8, rect.top - popH - 6);
+          pop.style.left = `${left}px`;
+          pop.style.top = `${top}px`;
+        },
+
+        closeColorPopover() {
+          this._activeColorAnchor = null;
+          this.dom.colorPickerPopover?.classList.remove('open');
+        },
+
         renderCellList() {
           const d = this.dom;
           const activeChart = this.getActiveChart();
@@ -6330,7 +8838,7 @@
 
           if (!this.state.datasets.length) {
             this.state.selectedDatasetId = null;
-            d.cellList.innerHTML = '<div class="cell-empty-note">StepEnd.csv 파일을 추가하거나 중앙 그래프 상자에 드래그 앤 드롭하세요.</div>';
+            d.cellList.innerHTML = '<div class="cell-empty-note">StepEnd.csv 또는 .cyc 파일을 추가하거나 중앙 그래프 상자에 드래그 앤 드롭하세요.</div>';
             return;
           }
 
@@ -6369,17 +8877,22 @@
               this.renderAfterChartChange(chart.id);
             });
 
-            const colorInput = document.createElement('input');
-            colorInput.type = 'color';
-            colorInput.className = 'cell-color-picker';
-            colorInput.value = ds.color;
-            colorInput.title = '시리즈 대표 컬러 변경';
-            colorInput.addEventListener('input', () => {
-              ds.color = colorInput.value;
-              chk.style.accentColor = ds.color;
-              this.redrawAllCharts();
-              this.renderChartKpiViews();
-              this.syncRightPanelCellList();
+            const colorBtn = document.createElement('button');
+            colorBtn.type = 'button';
+            colorBtn.className = 'cell-color-btn';
+            colorBtn.style.background = ds.color;
+            colorBtn.title = '시리즈 대표 컬러 변경 (기본 색상 / RGB)';
+            colorBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              this.openColorPopover(colorBtn, ds.color, (nextColor) => {
+                ds.color = nextColor;
+                colorBtn.style.background = ds.color;
+                chk.style.accentColor = ds.color;
+                this.redrawAllCharts();
+                this.renderChartKpiViews();
+                this.syncRightPanelCellList();
+                this.syncRightPanelLegendLabels();
+              });
             });
 
             const nameInput = document.createElement('input');
@@ -6387,15 +8900,16 @@
             nameInput.className = 'cell-name-input';
             nameInput.value = ds.displayName;
             nameInput.addEventListener('change', () => {
-              ds.displayName = nameInput.value.trim() || ds.parsed.fileName;
+              ds.displayName = nameInput.value.trim() || ds.linkedFiles?.stepEndFileName || ds.parsed?.fileName || ds.linkedFiles?.cycFileName || ds.displayName;
               this.redrawAllCharts();
               this.renderChartKpiViews();
               this.syncRightPanelCellList();
+              this.syncRightPanelLegendLabels();
               this.renderSelectedPatternCard();
             });
 
             top.appendChild(chk);
-            top.appendChild(colorInput);
+            top.appendChild(colorBtn);
             top.appendChild(nameInput);
 
             const meta = document.createElement('div');
@@ -6410,9 +8924,20 @@
 
             const btnEdit = document.createElement('button');
             btnEdit.className = 'btn-ghost btn-xs';
-            btnEdit.title = '패턴 재설정';
+            btnEdit.title = ds.cycles && ds.cycles.length
+              ? '패턴 재설정'
+              : (!ds.parsed && ds.cycState ? 'CSV 연결 후 패턴 설정 가능' : '프로젝트 복원 셀 (원본 CSV 없음)');
             btnEdit.textContent = '⚙';
             btnEdit.addEventListener('click', () => {
+              if (!ds.cycles || !ds.cycles.length) {
+                this.showToast(
+                  !ds.parsed && ds.cycState
+                    ? 'CSV 파일을 먼저 연결하면 스텝 패턴을 설정할 수 있습니다.'
+                    : '프로젝트(.cdat)로 복원된 셀은 원본 CSV가 없어 스텝 패턴 재설정을 할 수 없습니다.',
+                  'warn'
+                );
+                return;
+              }
               this.openHitlModal({
                 existingDatasetId: ds.id,
                 targetChartId: null,
@@ -6439,8 +8964,74 @@
             meta.appendChild(span);
             meta.appendChild(actions);
 
+            const linkRow = document.createElement('div');
+            linkRow.className = 'cell-link-row';
+
+            const hasCsv = Boolean((ds.records && ds.records.length) || ds.parsed?.fileName || ds.linkedFiles?.stepEndFileName);
+            if (hasCsv) {
+              const csvBadge = document.createElement('span');
+              csvBadge.className = 'cell-link-badge linked';
+              const csvLabel = ds.linkedFiles?.stepEndFileName || ds.parsed?.fileName || ds.displayName;
+              csvBadge.title = `StepEnd CSV 연결됨: ${csvLabel}`;
+              csvBadge.textContent = 'CSV ✓';
+              linkRow.appendChild(csvBadge);
+            } else {
+              const btnLinkCsv = document.createElement('button');
+              btnLinkCsv.type = 'button';
+              btnLinkCsv.className = 'cell-link-btn';
+              btnLinkCsv.textContent = '+ CSV 연결';
+              btnLinkCsv.title = '이 셀에 대응하는 StepEnd.csv 파일 연결';
+              btnLinkCsv.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this._linkingDatasetId = ds.id;
+                this.dom.linkCsvFileInput?.click();
+              });
+              linkRow.appendChild(btnLinkCsv);
+            }
+
+            const cycSt = ds.cycState;
+            if (cycSt?.status === 'indexing') {
+              const idxBadge = document.createElement('span');
+              idxBadge.className = 'cell-link-badge indexing';
+              idxBadge.dataset.cycProgressId = ds.id;
+              idxBadge.textContent = `CYC 인덱싱 ${cycSt.progress || 0}%...`;
+              linkRow.appendChild(idxBadge);
+            } else if (cycSt?.status === 'ready') {
+              const val = cycSt.validation;
+              const cls = val?.status === 'mismatch' ? 'danger' : (val?.status === 'partial' ? 'warn' : 'linked');
+              const stepCnt = cycSt.index?.stepRanges?.length || 0;
+              const cycName = cycSt.file?.name || ds.linkedFiles?.cycFileName || '.cyc';
+              const cycBadge = document.createElement('span');
+              cycBadge.className = `cell-link-badge ${cls}`;
+              cycBadge.textContent = 'CYC ✓';
+              cycBadge.title = val
+                ? `${cycName} (${stepCnt} 스텝)\n교차 검증 [${val.status}]: ${val.message}`
+                : `${cycName} (${stepCnt} 스텝 인덱싱 완료)`;
+              linkRow.appendChild(cycBadge);
+            } else {
+              const btnLinkCyc = document.createElement('button');
+              btnLinkCyc.type = 'button';
+              btnLinkCyc.className = 'cell-link-btn';
+              btnLinkCyc.textContent = '+ .cyc 연결';
+              const knownCycName = ds.linkedFiles?.cycFileName;
+              if (cycSt?.status === 'error') {
+                btnLinkCyc.title = `.cyc 오류 (${cycSt.error}) — 클릭하여 다시 연결`;
+              } else if (knownCycName) {
+                btnLinkCyc.title = `원본 파일명: ${knownCycName} (클릭하여 .cyc 재연결)`;
+              } else {
+                btnLinkCyc.title = '이 셀에 대응하는 .cyc 파일 연결';
+              }
+              btnLinkCyc.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this._linkingDatasetId = ds.id;
+                this.dom.linkCycFileInput?.click();
+              });
+              linkRow.appendChild(btnLinkCyc);
+            }
+
             item.appendChild(top);
             item.appendChild(meta);
+            item.appendChild(linkRow);
             d.cellList.appendChild(item);
           }
         },
@@ -6470,6 +9061,16 @@
             ? `${cfg.rptPeriodText || '주기'} (${fmtSteps(rptRef)})`
             : (cfg.rptCycleCount ? `${cfg.rptPeriodText}` : '없음');
 
+          const srcName = ds.linkedFiles?.stepEndFileName || ds.parsed?.fileName || '-';
+          const srcSize = Number.isFinite(ds.linkedFiles?.stepEndFileSize)
+            ? ` (${(ds.linkedFiles.stepEndFileSize / 1024).toFixed(1)} KB)`
+            : '';
+          const modeNote = ds.parsed?.fromProject ? ' · .cdat 복원' : '';
+          const cycName = ds.cycState?.file?.name || ds.linkedFiles?.cycFileName || '';
+          const cycNote = ds.cycState?.status === 'ready'
+            ? ` | .cyc: ${cycName} (${ds.cycState.validation?.status || '인덱싱됨'})`
+            : (cycName ? ` | .cyc: ${cycName} (미연결)` : '');
+
           d.selectedPatternBody.innerHTML = `
             <div class="pat-head-row">
               <span class="pat-cell-name" title="${ds.displayName}">${ds.displayName}</span>
@@ -6491,6 +9092,7 @@
               <span class="pat-key">DCIR 쌍</span>
               <span class="pat-val">${dcirSummary}</span>
             </div>
+            <div class="pat-linked-note" title="${srcName}${srcSize}${modeNote}${cycNote}">원본: ${srcName}${srcSize}${modeNote}${cycNote}</div>
           `;
         },
 
@@ -6611,7 +9213,8 @@
           const btnReset = document.createElement('button');
           btnReset.type = 'button';
           btnReset.className = 'btn-xs';
-          btnReset.textContent = '기본값 초기화';
+          btnReset.textContent = '초기화';
+          btnReset.title = '이 차트의 글씨 크기를 초기 권장값으로 되돌립니다';
           btnReset.addEventListener('click', () => {
             chart.typography = { ...DEFAULT_TYPOGRAPHY };
             chart.legend.fontSize = DEFAULT_LEGEND.fontSize ?? 11.5;
@@ -6621,7 +9224,21 @@
             }
             this.redrawSingleChart(chart.id);
           });
+
+          const btnSaveDefault = document.createElement('button');
+          btnSaveDefault.type = 'button';
+          btnSaveDefault.className = 'btn-primary btn-xs';
+          btnSaveDefault.textContent = '기본값 저장';
+          btnSaveDefault.title = '현재 글씨 크기를 이후 새로 추가하는 그래프의 기본값으로 저장합니다';
+          btnSaveDefault.addEventListener('click', () => {
+            this.state.defaultTypography = { ...chart.typography };
+            this.state.defaultLegendFontSize = chart.legend.fontSize;
+            this.savePreferences();
+            this.showToast('현재 글씨 크기가 신규 그래프 기본값으로 저장되었습니다.', 'success');
+          });
+
           foot.appendChild(btnReset);
+          foot.appendChild(btnSaveDefault);
           pop.appendChild(foot);
 
           btnToggle.addEventListener('click', (e) => {
@@ -6875,8 +9492,8 @@
                     <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round"/>
                   </svg>
                 </div>
-                <h4>StepEnd.csv 파일을 여기에 드롭하세요</h4>
-                <p>좌측 [셀 &amp; 패턴 관리 → + StepEnd.csv 추가] 또는 이 상자에 CSV 파일을 드롭해 데이터를 불러오세요.</p>
+                <h4>StepEnd.csv 또는 .cyc 파일을 여기에 드롭하세요</h4>
+                <p>StepEnd.csv와 .cyc를 함께 드롭하면 자동 페어링되며, 단독 투입 후 나중에 추가 연결할 수 있습니다.</p>
               `;
             } else {
               emptyOverlay.innerHTML = `
@@ -7118,7 +9735,7 @@
 
           const leg = chart.legend;
           d.legendVisibleCheck.checked = leg.visible !== false;
-          d.legendPositionSelect.value = leg.position || 'top';
+          d.legendPositionSelect.value = leg.position || 'inside-tr';
           d.legendFontSizeInput.value = leg.fontSize ?? 11.5;
           d.legendShowY2PrefixCheck.checked = leg.showY2Prefix !== false;
           const legendDisabled = leg.visible === false;

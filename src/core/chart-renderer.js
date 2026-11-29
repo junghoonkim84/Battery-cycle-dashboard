@@ -9,7 +9,7 @@
   };
   const DEFAULT_LEGEND = CHART_PRESETS.DEFAULT_LEGEND_CONFIG || {
     visible: true,
-    position: 'top',
+    position: 'inside-tr',
     fontSize: 11.5,
     showY2Prefix: true,
     customLabels: {}
@@ -280,6 +280,32 @@
       return { min: autoMin, max: autoMax, ticks };
     }
 
+    _layoutTopLegendRows(ctx, legendItems, maxRowW, legendFontSize) {
+      const rowStep = Math.max(17, legendFontSize + 6);
+      if (!legendItems.length) return { rows: [], rowStep };
+      ctx.save();
+      ctx.font = `${legendFontSize}px "Roboto Condensed", "Noto Sans KR", "Malgun Gothic", sans-serif`;
+      const limitW = Math.max(120, maxRowW);
+      const rows = [];
+      let curRow = [];
+      let curW = 0;
+
+      for (const it of legendItems) {
+        const itemW = 24 + ctx.measureText(it.label).width + 12;
+        if (curRow.length > 0 && (curW - 12 + itemW) > limitW) {
+          rows.push(curRow);
+          curRow = [{ item: it, width: itemW }];
+          curW = itemW;
+        } else {
+          curRow.push({ item: it, width: itemW });
+          curW += itemW;
+        }
+      }
+      if (curRow.length) rows.push(curRow);
+      ctx.restore();
+      return { rows, rowStep };
+    }
+
     computePlotBox(totalW, totalH, aspectRatio, hasY2, legendRows, legendConfig = null, typography = null) {
       const compact = totalW < 520 || totalH < 340;
       const outerPadX = compact ? 10 : 18;
@@ -288,9 +314,13 @@
       const tickExtra = Math.max(0, ((typography?.axisTickSize || 11.5) - 11.5) * 1.2);
       const padLeft = Math.ceil((compact ? 58 : 70) + outerPadX + titleExtra + tickExtra);
       const padRight = Math.ceil((hasY2 ? ((compact ? 58 : 70) + titleExtra + tickExtra) : 20) + outerPadX);
-      const reserveTopLegend = (!legendConfig || (legendConfig.visible !== false && legendConfig.position === 'top')) ? legendRows : 0;
-      const topLegendSpace = reserveTopLegend > 0 ? reserveTopLegend * Math.max(18, ((legendConfig?.fontSize || 11.5) + 7)) : 0;
-      const padTop = (compact ? 14 : 18) + topLegendSpace + outerPadY;
+      const isTopLegend = !legendConfig || (legendConfig.visible !== false && (!legendConfig.position || legendConfig.position === 'top'));
+      const legendFontSize = Math.min(14, Math.max(9, Number(legendConfig?.fontSize) || 11.5));
+      const rowStep = Math.max(17, legendFontSize + 6);
+      const topLegendSpace = (isTopLegend && legendRows > 0)
+        ? (18 + Math.max(0, legendRows - 1) * rowStep + Math.ceil(legendFontSize * 0.6))
+        : 0;
+      const padTop = (isTopLegend && legendRows > 0) ? (topLegendSpace + outerPadY) : ((compact ? 14 : 18) + outerPadY);
       const padBottom = Math.ceil((compact ? 44 : 52) + outerPadY + titleExtra + tickExtra);
 
       const availW = Math.max(100, totalW - padLeft - padRight);
@@ -330,30 +360,26 @@
       const view = this.state.view;
       if (!view) return null;
 
-      const wrap = this.canvas.parentElement;
-      const cssW = Math.max(220, wrap.clientWidth);
-      const cssH = Math.max(180, wrap.clientHeight);
-
       const isExport = exportScale !== null;
       const dpr = isExport ? exportScale : (window.devicePixelRatio || 1);
       const targetCanvas = isExport ? document.createElement('canvas') : this.canvas;
-
-      if (!isExport) {
-        this.canvas.style.width = `${cssW}px`;
-        this.canvas.style.height = `${cssH}px`;
-      }
-      targetCanvas.width = Math.round(cssW * dpr);
-      targetCanvas.height = Math.round(cssH * dpr);
-
-      const ctx = targetCanvas.getContext('2d');
-      ctx.save();
-      ctx.scale(dpr, dpr);
-
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, cssW, cssH);
+      const wrap = this.canvas.parentElement;
 
       if (!datasets.length) {
-        ctx.restore();
+        const emptyW = isExport ? 560 : Math.max(220, wrap.clientWidth);
+        const emptyH = isExport ? 420 : Math.max(180, wrap.clientHeight);
+        if (!isExport) {
+          this.canvas.style.width = `${emptyW}px`;
+          this.canvas.style.height = `${emptyH}px`;
+        }
+        targetCanvas.width = Math.round(emptyW * dpr);
+        targetCanvas.height = Math.round(emptyH * dpr);
+        const emptyCtx = targetCanvas.getContext('2d');
+        emptyCtx.save();
+        emptyCtx.scale(dpr, dpr);
+        emptyCtx.fillStyle = '#FFFFFF';
+        emptyCtx.fillRect(0, 0, emptyW, emptyH);
+        emptyCtx.restore();
         return isExport ? targetCanvas : null;
       }
 
@@ -411,9 +437,59 @@
         });
       }
 
-      const itemsPerRow = cssW < 520 ? 2 : 4;
-      const legendRows = legendCfg.visible === false ? 0 : Math.max(1, Math.ceil(legendItems.length / itemsPerRow));
-      const plot = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, legendRows, legendCfg, { axisTitleSize, axisTickSize });
+      const isTopLegend = legendCfg.visible !== false && (!legendCfg.position || legendCfg.position === 'top');
+      const measureCtx = targetCanvas.getContext('2d');
+      let cssW, cssH, plot, topLegendLayout = { rows: [], rowStep: Math.max(17, legendFontSize + 6) };
+
+      if (isExport) {
+        const exportSizes = CHART_PRESETS.EXPORT_PLOT_SIZES || {
+          '4:3': { w: 520, h: 390 },
+          '1:1': { w: 440, h: 440 },
+          '16:9': { w: 576, h: 324 },
+          free: { w: 520, h: 390 }
+        };
+        const canon = exportSizes[this.state.aspectRatio] || exportSizes['4:3'] || { w: 520, h: 390 };
+        const plotW = canon.w;
+        const plotH = canon.h;
+        const padLeft = 50 + Math.round(axisTickSize * 0.7) + Math.ceil(axisTitleSize * 0.65);
+        const padRight = hasY2 ? (52 + Math.round(axisTickSize * 0.7) + Math.ceil(axisTitleSize * 0.65)) : 18;
+        const padBottom = 29 + Math.round(axisTickSize * 0.65) + Math.ceil(axisTitleSize);
+
+        let padTop = 14 + Math.ceil(axisTickSize * 0.4);
+        if (isTopLegend && legendItems.length) {
+          topLegendLayout = this._layoutTopLegendRows(measureCtx, legendItems, plotW + padLeft * 0.4, legendFontSize);
+          const rowCount = Math.max(1, topLegendLayout.rows.length);
+          padTop = 20 + (rowCount - 1) * topLegendLayout.rowStep + Math.ceil(legendFontSize * 0.6);
+        }
+
+        cssW = padLeft + plotW + padRight;
+        cssH = padTop + plotH + padBottom;
+        plot = { x: padLeft, y: padTop, w: plotW, h: plotH, compact: false };
+      } else {
+        cssW = Math.max(220, wrap.clientWidth);
+        cssH = Math.max(180, wrap.clientHeight);
+        if (isTopLegend && legendItems.length) {
+          const preBox = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, 1, legendCfg, { axisTitleSize, axisTickSize });
+          topLegendLayout = this._layoutTopLegendRows(measureCtx, legendItems, Math.max(preBox.w, cssW - 60), legendFontSize);
+        }
+        const legendRows = isTopLegend ? Math.max(1, topLegendLayout.rows.length) : 0;
+        plot = this.computePlotBox(cssW, cssH, this.state.aspectRatio, hasY2, legendRows, legendCfg, { axisTitleSize, axisTickSize });
+        if (isTopLegend && legendItems.length) {
+          topLegendLayout = this._layoutTopLegendRows(measureCtx, legendItems, Math.max(plot.w + 40, cssW - 40), legendFontSize);
+        }
+        this.canvas.style.width = `${cssW}px`;
+        this.canvas.style.height = `${cssH}px`;
+      }
+
+      targetCanvas.width = Math.round(cssW * dpr);
+      targetCanvas.height = Math.round(cssH * dpr);
+
+      const ctx = targetCanvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, cssW, cssH);
 
       let xMin = Infinity, xMax = -Infinity;
       let y1Min = Infinity, y1Max = -Infinity;
@@ -693,19 +769,20 @@
         ctx.textAlign = 'left';
 
         if (!legendCfg.position || legendCfg.position === 'top') {
-          const rowStep = Math.max(17, legendFontSize + 6);
-          for (let row = 0; row < legendRows; row++) {
-            const slice = legendItems.slice(row * itemsPerRow, (row + 1) * itemsPerRow);
-            const widths = slice.map(it => 24 + ctx.measureText(it.label).width + 12);
-            const rowW = widths.reduce((a, b) => a + b, 0) - 12;
-            let curX = plot.x + (plot.w - rowW) / 2;
-            const curY = plot.y - 12 - (legendRows - 1 - row) * rowStep;
+          const rows = topLegendLayout.rows;
+          const rowStep = topLegendLayout.rowStep;
+          for (let row = 0; row < rows.length; row++) {
+            const slice = rows[row];
+            const rowW = slice.reduce((a, entry) => a + entry.width, 0) - 12;
+            let curX = Math.max(8, plot.x + (plot.w - rowW) / 2);
+            const curY = plot.y - 12 - (rows.length - 1 - row) * rowStep;
 
-            slice.forEach((it, idx) => {
+            slice.forEach((entry) => {
+              const it = entry.item;
               this._drawLegendSwatch(ctx, it, curX, curY);
               ctx.fillStyle = '#0F172A';
               ctx.fillText(it.label, curX + 21, curY);
-              curX += widths[idx];
+              curX += entry.width;
             });
           }
         } else {

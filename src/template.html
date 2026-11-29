@@ -36,6 +36,13 @@
           <span id="headerStatusDot" class="header-status-dot"></span>
           <span id="headerStatusText">로드된 셀 0개</span>
         </span>
+        <input id="projectFileInput" type="file" accept=".cdat,.json" class="hidden" />
+        <button id="btnOpenProject" type="button" title="저장된 프로젝트(.cdat) 불러오기">
+          프로젝트 열기
+        </button>
+        <button id="btnSaveProject" type="button" class="btn-primary" title="현재 작업 상태와 차트를 프로젝트(.cdat)로 저장">
+          프로젝트 저장
+        </button>
         <button id="btnManageTemplates" type="button" title="저장된 구조 시그니처 템플릿 관리">
           템플릿 관리
         </button>
@@ -58,15 +65,26 @@
         </div>
 
         <div class="panel-body">
+          <!-- Work Folder Status Bar -->
+          <div class="work-folder-bar" title="프로젝트(.cdat) 저장 및 불러오기에 사용할 기본 작업 폴더">
+            <div class="work-folder-info">
+              <span class="work-folder-label">작업 폴더</span>
+              <span id="workFolderName" class="work-folder-name">미지정 (다운로드 방식)</span>
+            </div>
+            <button id="btnSelectWorkFolder" type="button" class="btn-xs">폴더 지정</button>
+          </div>
+
           <!-- 1. Data Input -->
           <section class="ctrl-section sec-teal">
             <div class="ctrl-section-head">
               <span class="ctrl-section-head-title">1. 원본 데이터 입력</span>
             </div>
             <div class="ctrl-section-body">
-              <input id="csvFileInput" type="file" accept=".csv,.txt" multiple class="hidden" />
-              <button id="btnAddFiles" type="button" class="btn-primary" style="width:100%;" title="PNE StepEnd.csv 파일 불러오기">
-                + StepEnd.csv 추가
+              <input id="csvFileInput" type="file" accept=".csv,.txt,.cyc" multiple class="hidden" />
+              <input id="linkCsvFileInput" type="file" accept=".csv,.txt" class="hidden" />
+              <input id="linkCycFileInput" type="file" accept=".cyc" class="hidden" />
+              <button id="btnAddFiles" type="button" class="btn-primary" style="width:100%;" title="PNE StepEnd.csv 또는 .cyc 파일 불러오기">
+                + 데이터 추가 (CSV / .cyc)
               </button>
               <button id="btnLeftTemplates" type="button" class="btn-sm" style="width:100%;" title="구조 시그니처 템플릿 관리 및 JSON 내보내기/불러오기">
                 패턴 템플릿 관리
@@ -82,7 +100,7 @@
             </div>
             <div class="ctrl-section-body">
               <div id="cellList" class="cell-list">
-                <div class="cell-empty-note">StepEnd.csv 파일을 추가하거나 중앙 그래프 상자에 드래그 앤 드롭하세요.</div>
+                <div class="cell-empty-note">StepEnd.csv 또는 .cyc 파일을 추가하거나 중앙 그래프 상자에 드래그 앤 드롭하세요.</div>
               </div>
             </div>
           </section>
@@ -138,6 +156,8 @@
           </button>
         </div>
       </aside>
+
+      <div id="leftResizer" class="panel-resizer" role="separator" aria-orientation="vertical" title="드래그하여 좌측 패널 너비 조절 (더블클릭: 기본값)"></div>
 
       <!-- Center Boxed Panel: Chart Workspace -->
       <section id="centerPanel" class="panel-card center-panel">
@@ -205,6 +225,8 @@
           <div id="sharedKpiBody" class="shared-kpi-body"></div>
         </div>
       </section>
+
+      <div id="rightResizer" class="panel-resizer" role="separator" aria-orientation="vertical" title="드래그하여 우측 패널 너비 조절 (더블클릭: 기본값)"></div>
 
       <!-- Right Boxed Panel: Active Chart Properties -->
       <aside id="rightPanel" class="panel-card side-panel right-panel">
@@ -506,7 +528,7 @@
                         <option value="custom">Y2 전용 색상</option>
                       </select>
                     </div>
-                    <input id="y2CustomColorInput" type="color" value="#BE123C" class="y2-color-picker" title="Y2 전용 색상 선택" />
+                    <input id="y2CustomColorInput" type="color" list="mainColorDatalist" value="#BE123C" class="y2-color-picker" title="Y2 전용 색상 선택" />
                   </div>
                 </div>
               </div>
@@ -535,11 +557,11 @@
                   <div class="inline-field">
                     <label for="legendPositionSelect">위치</label>
                     <select id="legendPositionSelect">
+                      <option value="inside-tr" selected>차트 우상(내부)</option>
+                      <option value="inside-tl">차트 좌상(내부)</option>
+                      <option value="inside-br">차트 우하(내부)</option>
+                      <option value="inside-bl">차트 좌하(내부)</option>
                       <option value="top">차트 상단(외부)</option>
-                      <option value="inside-tr">플롯 내부 우상</option>
-                      <option value="inside-tl">플롯 내부 좌상</option>
-                      <option value="inside-br">플롯 내부 우하</option>
-                      <option value="inside-bl">플롯 내부 좌하</option>
                     </select>
                   </div>
                 </div>
@@ -564,8 +586,8 @@
   <!-- Global Drag Drop Overlay -->
   <div id="dropOverlay" class="drop-overlay">
     <div class="drop-overlay-card">
-      <h3>StepEnd.csv 파일을 놓아 분석을 시작하세요</h3>
-      <p>여러 셀 CSV 파일을 동시에 드롭할 수 있습니다.</p>
+      <h3>StepEnd.csv 또는 .cyc 파일을 여기에 드롭하세요</h3>
+      <p>StepEnd.csv와 .cyc를 함께 드롭하면 자동 페어링되며, 단독 투입 후 나중에 추가 연결할 수 있습니다.</p>
     </div>
   </div>
 
@@ -661,6 +683,111 @@
             <button id="btnTplExport" type="button">JSON 내보내기</button>
           </div>
           <button id="btnTplDone" type="button" class="btn-primary">닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Color Picker Popover -->
+  <div id="colorPickerPopover" class="color-popover" role="dialog" aria-label="기본 및 RGB 색상 선택">
+    <div class="color-pop-head">기본 메인 색상</div>
+    <div id="colorPopSwatches" class="color-swatch-grid"></div>
+    <div class="color-pop-rgb-row">
+      <span>RGB 직접 선택</span>
+      <div class="color-pop-rgb-ctrl">
+        <span id="colorPopHexLabel" class="color-pop-hex">#111827</span>
+        <input id="colorPopRgbInput" type="color" list="mainColorDatalist" title="사용자 지정 RGB 색상 선택" />
+      </div>
+    </div>
+  </div>
+
+  <datalist id="mainColorDatalist">
+    <option value="#111827">검정</option>
+    <option value="#DC2626">빨강</option>
+    <option value="#2563EB">파랑</option>
+    <option value="#16A34A">초록</option>
+    <option value="#EA580C">주황</option>
+    <option value="#7C3AED">보라</option>
+    <option value="#0891B2">청록</option>
+    <option value="#64748B">회색</option>
+    <option value="#1E3A5F">남색</option>
+    <option value="#BE123C">자주</option>
+  </datalist>
+
+  <!-- Startup Work Folder Modal -->
+  <div id="workFolderModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>작업 폴더 지정</h3>
+          <div class="modal-meta">
+            <span>프로젝트(.cdat)를 직접 저장하고 불러올 기본 작업 폴더를 지정할 수 있습니다.</span>
+          </div>
+        </div>
+        <button id="btnFolderModalClose" class="btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="work-folder-guide">
+          <p>폴더를 선택하면 작업한 차트와 분석 결과를 <strong>.cdat 프로젝트 파일</strong>로 해당 폴더에 바로 저장하고 다시 열 수 있습니다.</p>
+          <p class="work-folder-sub">지정하지 않아도 브라우저 파일 다운로드/선택 방식으로 동일하게 저장 및 복원이 가능합니다.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-actions" style="justify-content:flex-end;">
+          <div class="modal-btn-group">
+            <button id="btnFolderLater" type="button">나중에 지정</button>
+            <button id="btnFolderPickNow" type="button" class="btn-primary">작업 폴더 선택</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Project Modal -->
+  <div id="saveProjectModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>프로젝트 저장 (.cdat)</h3>
+          <div id="saveProjectTargetHint" class="modal-meta"></div>
+        </div>
+        <button id="btnSaveProjClose" class="btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-row">
+          <label for="txtProjectFileName">프로젝트 파일명</label>
+          <input id="txtProjectFileName" type="text" placeholder="cycle-project.cdat" />
+        </div>
+        <div class="save-proj-note">원본 CSV 대용량 행은 제외하고, 정제된 사이클 요약 데이터·패턴·그래프 설정만 경량 저장합니다.</div>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-actions" style="justify-content:flex-end;">
+          <div class="modal-btn-group">
+            <button id="btnSaveProjCancel" type="button">취소</button>
+            <button id="btnSaveProjConfirm" type="button" class="btn-primary">저장</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Open Project From Folder Modal -->
+  <div id="openProjectModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>작업 폴더에서 프로젝트 열기</h3>
+          <div id="openProjectFolderMeta" class="modal-meta"></div>
+        </div>
+        <button id="btnOpenProjClose" class="btn-ghost">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="folderProjectList" class="project-file-list"></div>
+      </div>
+      <div class="modal-footer">
+        <div class="modal-footer-actions">
+          <button id="btnOpenProjBrowse" type="button">다른 파일 선택...</button>
+          <button id="btnOpenProjCancel" type="button">취소</button>
         </div>
       </div>
     </div>

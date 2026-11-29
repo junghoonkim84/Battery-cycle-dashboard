@@ -11,7 +11,7 @@
   };
   const DEFAULT_LEGEND = CHART_PRESETS.DEFAULT_LEGEND_CONFIG || {
     visible: true,
-    position: 'top',
+    position: 'inside-tr',
     fontSize: 11.5,
     showY2Prefix: true,
     customLabels: {}
@@ -26,7 +26,10 @@
     PatternAnalyzer,
     TemplateMatcher,
     CycleAggregator,
-    ChartRenderer
+    CycParser,
+    FilePairer,
+    ChartRenderer,
+    ProjectManager
   } = global.CycleDashboard || {};
 
   const UiController = {
@@ -44,10 +47,14 @@
       sharedKpiCollapsed: false,
       activePropTab: 'metrics',
       defaultAxisTitlePreset: CHART_PRESETS.defaultAxisTitlePreset || 'en_short',
+      defaultTypography: { ...DEFAULT_TYPOGRAPHY },
+      defaultLegendFontSize: DEFAULT_LEGEND.fontSize ?? 11.5,
       commonSpecCap: DEFAULT_SPECS.capAh,
       commonSpecEng: DEFAULT_SPECS.engWh,
       eolEnabled: false,
       eolValue: DEFAULT_SPECS.eolPct,
+      leftPanelWidth: null,
+      rightPanelWidth: null,
       pendingQueue: [],
       currentHitlItem: null,
       chartSeq: 0
@@ -69,8 +76,14 @@
           y1: { ...DEFAULT_STYLE.y1 },
           y2: { ...DEFAULT_STYLE.y2 }
         },
-        legend: { ...DEFAULT_LEGEND, customLabels: {} },
-        typography: { ...DEFAULT_TYPOGRAPHY },
+        legend: {
+          ...DEFAULT_LEGEND,
+          fontSize: this.state.defaultLegendFontSize ?? DEFAULT_LEGEND.fontSize ?? 11.5,
+          customLabels: {}
+        },
+        typography: {
+          ...(this.state.defaultTypography || DEFAULT_TYPOGRAPHY)
+        },
         kpiCollapsed: false,
         view: {
           xAxis: 'totalCycle',
@@ -95,13 +108,18 @@
     init() {
       this.cacheDom();
       this.loadPreferences();
+      this.applyPanelWidths();
       if (!this.state.charts.length) {
         const first = this.createEmptyChartConfig('그래프 1');
         this.state.charts.push(first);
         this.state.activeChartId = first.id;
       }
       this.bindEvents();
+      this.updateWorkFolderUi();
       this.renderAll();
+      if (ProjectManager && !ProjectManager.hasWorkFolder() && this.dom.workFolderModal) {
+        this.dom.workFolderModal.classList.add('open');
+      }
     },
 
     cacheDom() {
@@ -109,14 +127,43 @@
       this.dom = {
         headerStatusDot: $('headerStatusDot'),
         headerStatusText: $('headerStatusText'),
+        projectFileInput: $('projectFileInput'),
+        btnOpenProject: $('btnOpenProject'),
+        btnSaveProject: $('btnSaveProject'),
         btnManageTemplates: $('btnManageTemplates'),
 
+        workspace: document.querySelector('.workspace'),
         leftPanel: $('leftPanel'),
         rightPanel: $('rightPanel'),
+        leftResizer: $('leftResizer'),
+        rightResizer: $('rightResizer'),
         btnToggleLeft: $('btnToggleLeft'),
         btnToggleRight: $('btnToggleRight'),
 
+        workFolderName: $('workFolderName'),
+        btnSelectWorkFolder: $('btnSelectWorkFolder'),
+        workFolderModal: $('workFolderModal'),
+        btnFolderModalClose: $('btnFolderModalClose'),
+        btnFolderLater: $('btnFolderLater'),
+        btnFolderPickNow: $('btnFolderPickNow'),
+
+        saveProjectModal: $('saveProjectModal'),
+        saveProjectTargetHint: $('saveProjectTargetHint'),
+        txtProjectFileName: $('txtProjectFileName'),
+        btnSaveProjClose: $('btnSaveProjClose'),
+        btnSaveProjCancel: $('btnSaveProjCancel'),
+        btnSaveProjConfirm: $('btnSaveProjConfirm'),
+
+        openProjectModal: $('openProjectModal'),
+        openProjectFolderMeta: $('openProjectFolderMeta'),
+        folderProjectList: $('folderProjectList'),
+        btnOpenProjClose: $('btnOpenProjClose'),
+        btnOpenProjBrowse: $('btnOpenProjBrowse'),
+        btnOpenProjCancel: $('btnOpenProjCancel'),
+
         csvFileInput: $('csvFileInput'),
+        linkCsvFileInput: $('linkCsvFileInput'),
+        linkCycFileInput: $('linkCycFileInput'),
         btnAddFiles: $('btnAddFiles'),
         btnLeftTemplates: $('btnLeftTemplates'),
         cellCountBadge: $('cellCountBadge'),
@@ -198,6 +245,10 @@
 
         tooltip: $('chartTooltip'),
         dropOverlay: $('dropOverlay'),
+        colorPickerPopover: $('colorPickerPopover'),
+        colorPopSwatches: $('colorPopSwatches'),
+        colorPopRgbInput: $('colorPopRgbInput'),
+        colorPopHexLabel: $('colorPopHexLabel'),
 
         hitlModal: $('hitlModal'),
         hitlModalTitle: $('hitlModalTitle'),
@@ -249,6 +300,21 @@
           if (Number.isFinite(parsed.commonSpecEng) && parsed.commonSpecEng > 0) {
             this.state.commonSpecEng = parsed.commonSpecEng;
           }
+          if (Number.isFinite(parsed.leftPanelWidth) && parsed.leftPanelWidth >= 200 && parsed.leftPanelWidth <= 440) {
+            this.state.leftPanelWidth = parsed.leftPanelWidth;
+          }
+          if (Number.isFinite(parsed.rightPanelWidth) && parsed.rightPanelWidth >= 240 && parsed.rightPanelWidth <= 480) {
+            this.state.rightPanelWidth = parsed.rightPanelWidth;
+          }
+          if (parsed.defaultTypography && typeof parsed.defaultTypography === 'object') {
+            const ts = Number(parsed.defaultTypography.axisTitleSize);
+            const tk = Number(parsed.defaultTypography.axisTickSize);
+            if (Number.isFinite(ts) && ts >= 9 && ts <= 18) this.state.defaultTypography.axisTitleSize = ts;
+            if (Number.isFinite(tk) && tk >= 8 && tk <= 16) this.state.defaultTypography.axisTickSize = tk;
+          }
+          if (Number.isFinite(parsed.defaultLegendFontSize) && parsed.defaultLegendFontSize >= 9 && parsed.defaultLegendFontSize <= 14) {
+            this.state.defaultLegendFontSize = parsed.defaultLegendFontSize;
+          }
           if (this.dom.commonSpecCapInput) this.dom.commonSpecCapInput.value = this.state.commonSpecCap;
           if (this.dom.commonSpecEngInput) this.dom.commonSpecEngInput.value = this.state.commonSpecEng;
         }
@@ -260,10 +326,97 @@
         localStorage.setItem(this.PREFS_KEY, JSON.stringify({
           gridMode: this.state.gridMode,
           defaultAxisTitlePreset: this.state.defaultAxisTitlePreset,
+          defaultTypography: this.state.defaultTypography,
+          defaultLegendFontSize: this.state.defaultLegendFontSize,
           commonSpecCap: this.state.commonSpecCap,
-          commonSpecEng: this.state.commonSpecEng
+          commonSpecEng: this.state.commonSpecEng,
+          leftPanelWidth: this.state.leftPanelWidth,
+          rightPanelWidth: this.state.rightPanelWidth
         }));
       } catch (_) {}
+    },
+
+    applyPanelWidths() {
+      const rootStyle = document.documentElement?.style;
+      if (rootStyle) {
+        if (Number.isFinite(this.state.leftPanelWidth)) {
+          rootStyle.setProperty('--left-w', `${Math.round(this.state.leftPanelWidth)}px`);
+        } else {
+          rootStyle.removeProperty('--left-w');
+        }
+        if (Number.isFinite(this.state.rightPanelWidth)) {
+          rootStyle.setProperty('--right-w', `${Math.round(this.state.rightPanelWidth)}px`);
+        } else {
+          rootStyle.removeProperty('--right-w');
+        }
+      }
+      if (this.dom.leftResizer && this.dom.leftPanel) {
+        this.dom.leftResizer.classList.toggle('disabled', this.dom.leftPanel.classList.contains('collapsed'));
+      }
+      if (this.dom.rightResizer && this.dom.rightPanel) {
+        this.dom.rightResizer.classList.toggle('disabled', this.dom.rightPanel.classList.contains('collapsed'));
+      }
+    },
+
+    _bindPanelResizer(resizerEl, side) {
+      if (!resizerEl) return;
+      const isLeft = side === 'left';
+      const minW = isLeft ? 200 : 240;
+      const maxW = isLeft ? 440 : 480;
+
+      resizerEl.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        const panelEl = isLeft ? this.dom.leftPanel : this.dom.rightPanel;
+        const otherPanelEl = isLeft ? this.dom.rightPanel : this.dom.leftPanel;
+        if (!panelEl || panelEl.classList.contains('collapsed')) return;
+
+        e.preventDefault();
+        const startX = e.clientX;
+        const startW = panelEl.getBoundingClientRect().width;
+        const workspaceW = (this.dom.workspace?.clientWidth || window.innerWidth) - 40;
+        const otherW = otherPanelEl ? otherPanelEl.getBoundingClientRect().width : 0;
+        const maxAllowed = Math.max(minW, Math.min(maxW, workspaceW - otherW - 340));
+
+        resizerEl.classList.add('dragging');
+        document.body.classList.add('panel-resizing');
+        let rafPending = false;
+
+        const onMove = (ev) => {
+          const delta = isLeft ? (ev.clientX - startX) : (startX - ev.clientX);
+          const nextW = Math.round(Math.min(maxAllowed, Math.max(minW, startW + delta)));
+          if (isLeft) this.state.leftPanelWidth = nextW;
+          else this.state.rightPanelWidth = nextW;
+          this.applyPanelWidths();
+
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(() => {
+              rafPending = false;
+              this.redrawAllCharts();
+            });
+          }
+        };
+
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+          resizerEl.classList.remove('dragging');
+          document.body.classList.remove('panel-resizing');
+          this.savePreferences();
+          this.redrawAllCharts();
+        };
+
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+
+      resizerEl.addEventListener('dblclick', () => {
+        if (isLeft) this.state.leftPanelWidth = null;
+        else this.state.rightPanelWidth = null;
+        this.applyPanelWidths();
+        this.savePreferences();
+        this.redrawAllCharts();
+      });
     },
 
     getActiveChart() {
@@ -290,6 +443,37 @@
         }
       });
 
+      d.linkCsvFileInput?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        const dsId = this._linkingDatasetId;
+        this._linkingDatasetId = null;
+        e.target.value = '';
+        if (!file || !dsId) return;
+        const ds = this.state.datasets.find(x => x.id === dsId);
+        if (!ds) return;
+        try {
+          const buf = await file.arrayBuffer();
+          const { text, encoding } = DataUtils.decodeBuffer(buf);
+          const parsed = CsvParser.parse(text, file.name, encoding);
+          parsed.fileSize = file.size;
+          this.enqueueParsedDataset(parsed, this.state.activeChartId, { existingDatasetId: ds.id });
+          this.processPendingQueue();
+        } catch (err) {
+          this.showToast(`${file.name}: ${err.message}`, 'error');
+        }
+      });
+
+      d.linkCycFileInput?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        const dsId = this._linkingDatasetId;
+        this._linkingDatasetId = null;
+        e.target.value = '';
+        if (!file || !dsId) return;
+        const ds = this.state.datasets.find(x => x.id === dsId);
+        if (!ds) return;
+        await this.attachAndIndexCyc(ds, file);
+      });
+
       let dragDepth = 0;
       window.addEventListener('dragenter', (e) => {
         if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) {
@@ -308,24 +492,28 @@
         d.dropOverlay.classList.remove('visible');
         const cardEl = e.target.closest?.('.multi-chart-card');
         const targetChartId = cardEl?.dataset?.chartId || this.state.activeChartId;
-        const files = [...(e.dataTransfer?.files || [])].filter(f => /\.(csv|txt)$/i.test(f.name));
+        const files = [...(e.dataTransfer?.files || [])].filter(f => /\.(csv|txt|cyc)$/i.test(f.name));
         if (files.length) {
           this.ingestFiles(files, targetChartId);
         } else if (e.dataTransfer?.files?.length) {
-          this.showToast('CSV 또는 TXT 형식의 StepEnd 파일을 드롭해 주세요.', 'warn');
+          this.showToast('CSV, TXT 또는 .cyc 형식의 파일을 드롭해 주세요.', 'warn');
         }
       });
 
       d.btnToggleLeft.addEventListener('click', () => {
         d.leftPanel.classList.toggle('collapsed');
         d.btnToggleLeft.textContent = d.leftPanel.classList.contains('collapsed') ? '▶' : '◀';
+        this.applyPanelWidths();
         setTimeout(() => this.redrawAllCharts(), 180);
       });
       d.btnToggleRight.addEventListener('click', () => {
         d.rightPanel.classList.toggle('collapsed');
         d.btnToggleRight.textContent = d.rightPanel.classList.contains('collapsed') ? '◀' : '▶';
+        this.applyPanelWidths();
         setTimeout(() => this.redrawAllCharts(), 180);
       });
+      this._bindPanelResizer(d.leftResizer, 'left');
+      this._bindPanelResizer(d.rightResizer, 'right');
 
       d.btnAddChart.addEventListener('click', () => this.addEmptyChart());
       d.gridModeSegmented.querySelectorAll('button').forEach(btn => {
@@ -586,12 +774,64 @@
         this.redrawSingleChart(chart.id);
       });
 
+      d.colorPickerPopover?.addEventListener('click', (e) => e.stopPropagation());
+
       document.addEventListener('click', (e) => {
-        if (e.target.closest('.font-popover-wrap')) return;
-        this.closeAllFontPopovers();
+        if (!e.target.closest('.font-popover-wrap')) {
+          this.closeAllFontPopovers();
+        }
+        if (!e.target.closest('#colorPickerPopover') && !e.target.closest('.cell-color-btn')) {
+          this.closeColorPopover();
+        }
       });
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') this.closeAllFontPopovers();
+        if (e.key === 'Escape') {
+          this.closeAllFontPopovers();
+          this.closeColorPopover();
+          d.workFolderModal?.classList.remove('open');
+          d.saveProjectModal?.classList.remove('open');
+          d.openProjectModal?.classList.remove('open');
+        }
+      });
+
+      d.btnSelectWorkFolder?.addEventListener('click', () => this.handlePickWorkFolder());
+      d.btnFolderModalClose?.addEventListener('click', () => d.workFolderModal.classList.remove('open'));
+      d.btnFolderLater?.addEventListener('click', () => d.workFolderModal.classList.remove('open'));
+      d.btnFolderPickNow?.addEventListener('click', async () => {
+        const res = await this.handlePickWorkFolder();
+        if (!res?.cancelled) {
+          d.workFolderModal.classList.remove('open');
+        }
+      });
+
+      d.btnSaveProject?.addEventListener('click', () => this.openSaveProjectModal());
+      d.btnSaveProjClose?.addEventListener('click', () => d.saveProjectModal.classList.remove('open'));
+      d.btnSaveProjCancel?.addEventListener('click', () => d.saveProjectModal.classList.remove('open'));
+      d.btnSaveProjConfirm?.addEventListener('click', () => this.executeSaveProject());
+      d.txtProjectFileName?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.executeSaveProject();
+        }
+      });
+
+      d.btnOpenProject?.addEventListener('click', () => this.handleOpenProjectClick());
+      d.btnOpenProjClose?.addEventListener('click', () => d.openProjectModal.classList.remove('open'));
+      d.btnOpenProjCancel?.addEventListener('click', () => d.openProjectModal.classList.remove('open'));
+      d.btnOpenProjBrowse?.addEventListener('click', () => {
+        d.openProjectModal.classList.remove('open');
+        d.projectFileInput?.click();
+      });
+      d.projectFileInput?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          this.restoreProjectFromText(text, file.name);
+        } catch (err) {
+          this.showToast(err.message || '프로젝트 파일을 읽지 못했습니다.', 'error');
+        }
+        e.target.value = '';
       });
 
       d.btnExportCsv.addEventListener('click', () => this.exportCleanedCsv());
@@ -599,6 +839,15 @@
       d.btnQuickEditPattern.addEventListener('click', () => {
         const ds = this.state.datasets.find(x => x.id === this.state.selectedDatasetId) || this.state.datasets[0];
         if (!ds) return;
+        if (!ds.cycles || !ds.cycles.length) {
+          this.showToast(
+            !ds.parsed && ds.cycState
+              ? 'CSV 파일을 먼저 연결하면 스텝 패턴을 설정할 수 있습니다.'
+              : '프로젝트(.cdat)로 복원된 셀은 원본 CSV가 없어 스텝 패턴 재설정을 할 수 없습니다.',
+            'warn'
+          );
+          return;
+        }
         this.openHitlModal({
           existingDatasetId: ds.id,
           targetChartId: null,
@@ -672,6 +921,207 @@
       window.addEventListener('resize', () => this.redrawAllCharts());
     },
 
+    updateWorkFolderUi() {
+      const d = this.dom;
+      if (!ProjectManager || !d.workFolderName || !d.btnSelectWorkFolder) return;
+      const connected = ProjectManager.hasWorkFolder();
+      d.workFolderName.textContent = ProjectManager.getFolderDisplayName();
+      d.workFolderName.title = connected
+        ? `연결된 작업 폴더: ${ProjectManager.state.folderName}`
+        : '브라우저 파일 다운로드/선택 방식';
+      d.workFolderName.classList.toggle('empty', !connected);
+      d.btnSelectWorkFolder.textContent = connected ? '폴더 변경' : '폴더 지정';
+    },
+
+    async handlePickWorkFolder() {
+      if (!ProjectManager) return null;
+      const res = await ProjectManager.pickWorkFolder();
+      this.updateWorkFolderUi();
+      if (res.ok) {
+        this.showToast(`작업 폴더 '${res.folderName}'이 연결되었습니다.`, 'success');
+      } else if (res.fallback) {
+        this.showToast(res.reason || '폴더 연결을 사용할 수 없어 파일 다운로드 방식으로 동작합니다.', 'warn');
+      }
+      return res;
+    },
+
+    openSaveProjectModal() {
+      if (!ProjectManager) return;
+      const d = this.dom;
+      d.txtProjectFileName.value = ProjectManager.suggestProjectFileName();
+      if (d.saveProjectTargetHint) {
+        const targetText = ProjectManager.hasWorkFolder()
+          ? `저장 위치: 작업 폴더 (${ProjectManager.state.folderName})`
+          : '저장 방식: 브라우저 파일 다운로드 (.cdat)';
+        d.saveProjectTargetHint.innerHTML = `<span class="meta-tag">${targetText}</span>`;
+      }
+      d.saveProjectModal.classList.add('open');
+      setTimeout(() => {
+        d.txtProjectFileName?.focus();
+        d.txtProjectFileName?.select();
+      }, 20);
+    },
+
+    async executeSaveProject() {
+      if (!ProjectManager) return;
+      const d = this.dom;
+      const projectObj = ProjectManager.serializeProject(this.state, global.CYCLE_BUILD_INFO);
+      const res = await ProjectManager.saveProjectToFile(projectObj, d.txtProjectFileName.value);
+      d.saveProjectModal.classList.remove('open');
+      if (res.mode === 'folder') {
+        this.showToast(`'${res.folderName}' 폴더에 '${res.fileName}' 저장 완료`, 'success');
+      } else if (res.fallbackFromFolder) {
+        this.showToast(`폴더 쓰기 제한으로 '${res.fileName}' 파일을 다운로드했습니다.`, 'warn');
+      } else {
+        this.showToast(`프로젝트 파일 '${res.fileName}'이 다운로드되었습니다.`, 'success');
+      }
+    },
+
+    async handleOpenProjectClick() {
+      if (!ProjectManager) return;
+      if (ProjectManager.hasWorkFolder()) {
+        const listed = await ProjectManager.listProjectFilesInFolder();
+        if (listed.ok && listed.files.length > 0) {
+          this.openFolderProjectModal(listed.files);
+          return;
+        }
+        if (listed.ok && listed.files.length === 0) {
+          this.showToast(`'${ProjectManager.state.folderName}' 폴더에 .cdat/.json 파일이 없어 파일 선택창을 엽니다.`, 'warn');
+        }
+      }
+      this.dom.projectFileInput?.click();
+    },
+
+    openFolderProjectModal(files) {
+      const d = this.dom;
+      d.openProjectFolderMeta.innerHTML = `<span class="meta-tag">작업 폴더: ${ProjectManager.state.folderName}</span><span class="meta-tag">${files.length}개 프로젝트</span>`;
+      d.folderProjectList.innerHTML = '';
+
+      for (const f of files) {
+        const row = document.createElement('div');
+        row.className = 'project-file-row';
+
+        const info = document.createElement('div');
+        info.className = 'project-file-info';
+        const kb = Number.isFinite(f.size) ? `${(f.size / 1024).toFixed(1)} KB` : '-';
+        const dt = f.lastModified ? new Date(f.lastModified).toLocaleString('ko-KR') : '-';
+        info.innerHTML = `
+          <div class="project-file-name" title="${f.name}">${f.name}</div>
+          <div class="project-file-meta">${kb} · ${dt}</div>
+        `;
+
+        const btnOpen = document.createElement('button');
+        btnOpen.type = 'button';
+        btnOpen.className = 'btn-primary btn-xs';
+        btnOpen.textContent = '열기';
+        btnOpen.addEventListener('click', async () => {
+          try {
+            const loaded = await ProjectManager.readProjectFileHandle(f.handle);
+            d.openProjectModal.classList.remove('open');
+            this.restoreProjectFromText(loaded.text, loaded.name);
+          } catch (err) {
+            this.showToast(err.message || '프로젝트 파일을 여는 데 실패했습니다.', 'error');
+          }
+        });
+
+        row.appendChild(info);
+        row.appendChild(btnOpen);
+        d.folderProjectList.appendChild(row);
+      }
+      d.openProjectModal.classList.add('open');
+    },
+
+    restoreProjectFromText(rawText, sourceFileName = '') {
+      if (!ProjectManager) return;
+      const restored = ProjectManager.deserializeProject(rawText);
+      if (sourceFileName) ProjectManager.state.lastProjectFileName = sourceFileName;
+
+      const ws = restored.workspace;
+      this.state.datasets = restored.datasets.map(ds => ({ ...ds, cycState: null }));
+      this.state.charts = restored.charts.length ? restored.charts : [this.createEmptyChartConfig('그래프 1')];
+      this.state.charts.forEach(c => this.ensureChartDisplayDefaults(c));
+      this.state.chartSeq = Math.max(this.state.chartSeq, this.state.charts.length);
+      this.state.activeChartId = ws.activeChartId && this.state.charts.some(c => c.id === ws.activeChartId)
+        ? ws.activeChartId : this.state.charts[0].id;
+      this.state.selectedDatasetId = this.state.datasets[0]?.id || null;
+      this.state.focusedChartId = null;
+
+      this.state.gridMode = ws.gridMode;
+      this.state.syncXAxis = ws.syncXAxis;
+      this.state.syncedXRange = null;
+      this.state.commonSpecCap = ws.commonSpecCap;
+      this.state.commonSpecEng = ws.commonSpecEng;
+      this.state.eolEnabled = ws.eolEnabled;
+      this.state.eolValue = ws.eolValue;
+      this.state.defaultAxisTitlePreset = ws.defaultAxisTitlePreset;
+      this.state.defaultTypography = { ...ws.defaultTypography };
+      this.state.defaultLegendFontSize = ws.defaultLegendFontSize;
+
+      if (this.dom.commonSpecCapInput) this.dom.commonSpecCapInput.value = this.state.commonSpecCap;
+      if (this.dom.commonSpecEngInput) this.dom.commonSpecEngInput.value = this.state.commonSpecEng;
+      if (this.dom.eolLineEnabledCheck) this.dom.eolLineEnabledCheck.checked = this.state.eolEnabled;
+      if (this.dom.eolLineValueInput) this.dom.eolLineValueInput.value = this.state.eolValue;
+
+      this.savePreferences();
+      this.renderAll();
+      this.showToast(
+        `프로젝트 '${sourceFileName || '불러오기'}' 복원 완료 (셀 ${this.state.datasets.length}개 · 그래프 ${this.state.charts.length}개)`,
+        'success'
+      );
+
+      if (ProjectManager.hasWorkFolder()) {
+        this.autoReconnectCycFromWorkFolder();
+      }
+    },
+
+    async autoReconnectCycFromWorkFolder() {
+      if (!ProjectManager?.hasWorkFolder() || !CycParser) return 0;
+      const targets = this.state.datasets.filter(
+        ds => ds.linkedFiles?.cycFileName && !ds.cycState?.index
+      );
+      if (!targets.length) return 0;
+
+      const dirHandle = ProjectManager.state.dirHandle;
+      try {
+        const granted = await ProjectManager.verifyPermission(dirHandle, 'read');
+        if (!granted) return 0;
+
+        const cycEntries = [];
+        const byLowerName = new Map();
+        for await (const entry of dirHandle.values()) {
+          if (entry.kind === 'file' && /\.cyc$/i.test(entry.name)) {
+            cycEntries.push(entry);
+            byLowerName.set(entry.name.toLowerCase(), entry);
+          }
+        }
+        if (!cycEntries.length) return 0;
+
+        let reconnected = 0;
+        for (const ds of targets) {
+          const wantedName = ds.linkedFiles.cycFileName;
+          let entry = byLowerName.get(wantedName.toLowerCase()) || null;
+          if (!entry && FilePairer) {
+            entry = cycEntries.find(e => FilePairer.isMatchingFileName(wantedName, e.name)) || null;
+          }
+          if (!entry) continue;
+          try {
+            const cycFile = await entry.getFile();
+            const ok = await this.attachAndIndexCyc(ds, cycFile, { silent: true });
+            if (ok) reconnected++;
+          } catch (_) {
+            // Skip unreadable individual file without interrupting project restore
+          }
+        }
+
+        if (reconnected > 0) {
+          this.showToast(`작업 폴더에서 .cyc 파일 ${reconnected}개를 자동 재연결했습니다.`, 'success');
+        }
+        return reconnected;
+      } catch (_) {
+        return 0;
+      }
+    },
+
     addEmptyChart() {
       const chart = this.createEmptyChartConfig();
       this.state.charts.push(chart);
@@ -719,30 +1169,226 @@
       this.renderAll();
     },
 
+    _updateCellCycProgressDom(dsId, pct) {
+      const el = this.dom.cellList?.querySelector(`[data-cyc-progress-id="${dsId}"]`);
+      if (el) {
+        el.textContent = `CYC 인덱싱 ${pct}%...`;
+      }
+    },
+
+    async attachAndIndexCyc(ds, cycFile, options = {}) {
+      if (!ds || !cycFile || !CycParser) return false;
+      ds.linkedFiles = ds.linkedFiles || {
+        stepEndFileName: ds.parsed?.fileName || null,
+        stepEndFileSize: Number.isFinite(ds.parsed?.fileSize) ? ds.parsed.fileSize : null,
+        cycFileName: null,
+        cycFileSize: null
+      };
+      ds.linkedFiles.cycFileName = cycFile.name;
+      ds.linkedFiles.cycFileSize = Number.isFinite(cycFile.size) ? cycFile.size : null;
+
+      ds.cycState = {
+        status: 'indexing',
+        progress: 0,
+        file: cycFile,
+        index: null,
+        map: null,
+        validation: null,
+        error: null
+      };
+      this.renderCellList();
+      if (this.state.selectedDatasetId === ds.id) this.renderSelectedPatternCard();
+
+      let lastPct = -1;
+      try {
+        const cycIndex = await CycParser.indexFile(cycFile, (pct) => {
+          const rounded = Math.max(0, Math.min(100, Math.round(pct || 0)));
+          if (rounded === 100 || rounded - lastPct >= 5) {
+            lastPct = rounded;
+            if (ds.cycState) ds.cycState.progress = rounded;
+            this._updateCellCycProgressDom(ds.id, rounded);
+          }
+        });
+
+        let mapped = null;
+        if (FilePairer && ds.cycles && ds.cycles.length) {
+          mapped = FilePairer.mapStepsToCyc(ds.cycles, cycIndex);
+        }
+
+        ds.cycState = {
+          status: 'ready',
+          progress: 100,
+          file: cycFile,
+          index: cycIndex,
+          map: mapped,
+          validation: mapped ? mapped.validation : null,
+          error: null
+        };
+        this.renderCellList();
+        if (this.state.selectedDatasetId === ds.id) this.renderSelectedPatternCard();
+
+        if (!options.silent) {
+          const stepCount = cycIndex.stepRanges?.length || 0;
+          if (mapped?.validation) {
+            const vStatus = mapped.validation.status;
+            const toastType = vStatus === 'verified' ? 'success' : (vStatus === 'partial' ? 'warn' : 'error');
+            this.showToast(
+              options.toastPrefix
+                ? `${options.toastPrefix} (${stepCount} 스텝 · ${mapped.validation.message})`
+                : `'${ds.displayName}' .cyc 연결 완료 (${stepCount} 스텝 · ${mapped.validation.message})`,
+              toastType
+            );
+          } else {
+            this.showToast(
+              options.toastPrefix
+                ? `${options.toastPrefix} (${stepCount} 스텝 인덱싱)`
+                : `'${ds.displayName}' .cyc 인덱싱 완료 (${stepCount} 스텝)`,
+              'success'
+            );
+          }
+        }
+        return true;
+      } catch (err) {
+        ds.cycState = {
+          status: 'error',
+          progress: 0,
+          file: cycFile,
+          index: null,
+          map: null,
+          validation: null,
+          error: err?.message || '.cyc 인덱싱 실패'
+        };
+        this.renderCellList();
+        if (this.state.selectedDatasetId === ds.id) this.renderSelectedPatternCard();
+        if (!options.silent) {
+          this.showToast(`${cycFile.name}: ${err?.message || '.cyc 파싱 실패'}`, 'error');
+        }
+        return false;
+      }
+    },
+
+    _findMatchingDatasetForCyc(cycFile) {
+      if (!FilePairer || !cycFile) return null;
+      const candidates = this.state.datasets.filter(ds => {
+        const refName = ds.linkedFiles?.stepEndFileName || ds.parsed?.fileName || ds.linkedFiles?.cycFileName || ds.displayName;
+        return FilePairer.isMatchingFileName(refName, cycFile.name);
+      });
+      if (!candidates.length) return null;
+      return candidates.find(ds => !ds.cycState?.index) || candidates[0];
+    },
+
+    _findMatchingCycOnlyDatasetForCsv(csvFile) {
+      if (!FilePairer || !csvFile) return null;
+      return this.state.datasets.find(ds =>
+        (!ds.records || ds.records.length === 0) &&
+        !ds.parsed?.fileName &&
+        ds.linkedFiles?.cycFileName &&
+        FilePairer.isMatchingFileName(csvFile.name, ds.linkedFiles.cycFileName)
+      ) || null;
+    },
+
     async ingestFiles(files, targetChartId = null) {
-      for (const file of files) {
+      const fileList = Array.from(files || []);
+      const grouped = FilePairer
+        ? FilePairer.pairFiles(fileList)
+        : { pairs: [], csvOnly: fileList.filter(f => /\.(csv|txt)$/i.test(f.name)), cycOnly: [] };
+
+      for (const pair of grouped.pairs) {
+        try {
+          const buf = await pair.csvFile.arrayBuffer();
+          const { text, encoding } = DataUtils.decodeBuffer(buf);
+          const parsed = CsvParser.parse(text, pair.csvFile.name, encoding);
+          parsed.fileSize = pair.csvFile.size;
+          this.enqueueParsedDataset(parsed, targetChartId, { cycFile: pair.cycFile });
+        } catch (err) {
+          this.showToast(`${pair.csvFile.name}: ${err.message}`, 'error');
+        }
+      }
+
+      for (const file of grouped.csvOnly) {
         try {
           const buf = await file.arrayBuffer();
           const { text, encoding } = DataUtils.decodeBuffer(buf);
           const parsed = CsvParser.parse(text, file.name, encoding);
-          this.enqueueParsedDataset(parsed, targetChartId);
+          parsed.fileSize = file.size;
+          const matchedCycOnly = this._findMatchingCycOnlyDatasetForCsv(file);
+          this.enqueueParsedDataset(parsed, targetChartId, {
+            existingDatasetId: matchedCycOnly ? matchedCycOnly.id : null
+          });
         } catch (err) {
           this.showToast(`${file.name}: ${err.message}`, 'error');
         }
       }
+
+      const cycTasks = [];
+      let addedCycOnly = false;
+      for (const cycFile of grouped.cycOnly) {
+        const matchedDs = this._findMatchingDatasetForCyc(cycFile);
+        if (matchedDs) {
+          cycTasks.push({
+            ds: matchedDs,
+            file: cycFile,
+            toastPrefix: `'${matchedDs.displayName}'에 .cyc 자동 연결 완료`
+          });
+        } else {
+          const idx = this.state.datasets.length;
+          const palette = DataUtils.ENGINEERING_PALETTE;
+          const baseName = cycFile.name.replace(/\.[^/.]+$/, '');
+          const ds = {
+            id: `cell_${Date.now()}_${idx}`,
+            displayName: baseName,
+            color: palette[idx % palette.length],
+            parsed: null,
+            cycles: null,
+            config: {
+              mainSteps: [],
+              rptSteps: [],
+              chargeModeBadge: '.cyc 단독',
+              rptPeriodText: '없음',
+              totalCycleCount: 0,
+              rptCycleCount: 0
+            },
+            records: [],
+            linkedFiles: {
+              stepEndFileName: null,
+              stepEndFileSize: null,
+              cycFileName: cycFile.name,
+              cycFileSize: Number.isFinite(cycFile.size) ? cycFile.size : null
+            },
+            cycState: null
+          };
+          this.state.datasets.push(ds);
+          this.state.selectedDatasetId = ds.id;
+          addedCycOnly = true;
+          cycTasks.push({
+            ds,
+            file: cycFile,
+            toastPrefix: `'${ds.displayName}' .cyc 단독 셀 등록 완료`
+          });
+        }
+      }
+
+      if (addedCycOnly) {
+        this.renderAll();
+      }
       this.processPendingQueue();
+
+      for (const task of cycTasks) {
+        await this.attachAndIndexCyc(task.ds, task.file, { toastPrefix: task.toastPrefix });
+      }
     },
 
-    enqueueParsedDataset(parsed, targetChartId = null) {
+    enqueueParsedDataset(parsed, targetChartId = null, opts = {}) {
       const analyzed = PatternAnalyzer.analyze(parsed);
       const match = TemplateMatcher.findAndBindMatch(analyzed.config);
       const config = match ? match.boundConfig : analyzed.config;
       this.state.pendingQueue.push({
-        existingDatasetId: null,
+        existingDatasetId: opts.existingDatasetId || null,
         targetChartId,
         parsed,
         cycles: analyzed.cycles,
-        config
+        config,
+        cycFile: opts.cycFile || null
       });
     },
 
@@ -762,7 +1408,7 @@
     openHitlModal(item) {
       this.state.currentHitlItem = item;
       const d = this.dom;
-      const { parsed, config, existingDatasetId } = item;
+      const { parsed, config, existingDatasetId, cycFile } = item;
 
       const remaining = this.state.pendingQueue.length;
       d.hitlModalTitle.textContent = `평가 패턴 자동 분석 확인 — ${parsed.fileName}`;
@@ -772,6 +1418,9 @@
         `<span class="meta-tag">${parsed.rowCount.toLocaleString()} 스텝</span>`,
         `<span class="meta-tag">${config.totalCycleCount} 사이클</span>`
       ];
+      if (cycFile) {
+        metaTags.push(`<span class="meta-tag matched">🔗 .cyc 페어링: ${cycFile.name}</span>`);
+      }
       if (remaining > 0) {
         metaTags.push(`<span class="meta-tag">대기 파일 +${remaining}개</span>`);
       }
@@ -982,7 +1631,7 @@
       const item = this.state.currentHitlItem;
       if (!item) return;
 
-      const { existingDatasetId, targetChartId, parsed, cycles, config } = item;
+      const { existingDatasetId, targetChartId, parsed, cycles, config, cycFile } = item;
       const records = CycleAggregator.aggregate(cycles, config);
       const baseName = parsed.fileName.replace(/\.[^/.]+$/, '');
       const customDisplayName = (this.dom.hitlDisplayNameInput?.value || '').trim() || baseName;
@@ -997,16 +1646,58 @@
         this.showToast(`템플릿 '${tpl.name}'이 저장되었습니다.`, 'success');
       }
 
+      let targetDs = null;
+      let pendingAttachCyc = null;
+
       if (existingDatasetId) {
         const ds = this.state.datasets.find(d => d.id === existingDatasetId);
         if (ds) {
+          const hadCsv = Boolean((ds.records && ds.records.length) || ds.parsed?.fileName);
           ds.displayName = customDisplayName;
+          ds.parsed = parsed;
+          ds.cycles = cycles;
           ds.config = config;
           ds.records = records;
-        }
-        const activeChart = this.getActiveChart();
-        if (activeChart && selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
-          activeChart.axisTitlePreset = selectedPreset;
+          ds.linkedFiles = ds.linkedFiles || {
+            stepEndFileName: null,
+            stepEndFileSize: null,
+            cycFileName: null,
+            cycFileSize: null
+          };
+          ds.linkedFiles.stepEndFileName = parsed.fileName || ds.linkedFiles.stepEndFileName;
+          if (Number.isFinite(parsed.fileSize)) ds.linkedFiles.stepEndFileSize = parsed.fileSize;
+
+          if (cycFile) {
+            pendingAttachCyc = { ds, file: cycFile };
+          } else if (ds.cycState?.index && FilePairer) {
+            const mapped = FilePairer.mapStepsToCyc(cycles, ds.cycState.index);
+            ds.cycState.map = mapped;
+            ds.cycState.validation = mapped.validation;
+            if (!hadCsv) {
+              const vStatus = mapped.validation.status;
+              const toastType = vStatus === 'verified' ? 'success' : (vStatus === 'partial' ? 'warn' : 'error');
+              this.showToast(`'${ds.displayName}' CSV 연결 및 매핑 완료 (${mapped.validation.message})`, toastType);
+            }
+          }
+
+          if (!hadCsv) {
+            const targetChart = this.state.charts.find(c => c.id === (targetChartId || this.state.activeChartId)) || this.getActiveChart();
+            if (targetChart) {
+              if (selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+                targetChart.axisTitlePreset = selectedPreset;
+              }
+              if (!targetChart.cellIds.includes(ds.id)) {
+                targetChart.cellIds.push(ds.id);
+                this.state.activeChartId = targetChart.id;
+              }
+            }
+          } else {
+            const activeChart = this.getActiveChart();
+            if (activeChart && selectedPreset && CHART_PRESETS.AXIS_TITLE_PRESETS?.[selectedPreset]) {
+              activeChart.axisTitlePreset = selectedPreset;
+            }
+          }
+          targetDs = ds;
         }
       } else {
         const idx = this.state.datasets.length;
@@ -1018,10 +1709,19 @@
           parsed,
           cycles,
           config,
-          records
+          records,
+          linkedFiles: {
+            stepEndFileName: parsed.fileName || null,
+            stepEndFileSize: Number.isFinite(parsed.fileSize) ? parsed.fileSize : null,
+            cycFileName: cycFile ? cycFile.name : null,
+            cycFileSize: cycFile && Number.isFinite(cycFile.size) ? cycFile.size : null
+          },
+          cycState: null
         };
         this.state.datasets.push(ds);
         this.state.selectedDatasetId = ds.id;
+        targetDs = ds;
+        if (cycFile) pendingAttachCyc = { ds, file: cycFile };
 
         const targetChart = this.state.charts.find(c => c.id === (targetChartId || this.state.activeChartId)) || this.getActiveChart();
         if (targetChart) {
@@ -1038,6 +1738,9 @@
       this.dom.hitlModal.classList.remove('open');
       this.state.currentHitlItem = null;
       this.renderAll();
+      if (pendingAttachCyc && targetDs) {
+        this.attachAndIndexCyc(pendingAttachCyc.ds, pendingAttachCyc.file);
+      }
       this.processPendingQueue();
     },
 
@@ -1077,6 +1780,74 @@
       d.btnSyncXAxis.textContent = `X축 동기화: ${this.state.syncXAxis && chartsCount >= 2 ? 'ON' : 'OFF'}`;
     },
 
+    openColorPopover(anchorEl, currentColor, onSelectColor) {
+      const pop = this.dom.colorPickerPopover;
+      const swatchBox = this.dom.colorPopSwatches;
+      const rgbInput = this.dom.colorPopRgbInput;
+      const hexLabel = this.dom.colorPopHexLabel;
+      if (!pop || !swatchBox || !rgbInput) return;
+
+      if (pop.classList.contains('open') && this._activeColorAnchor === anchorEl) {
+        this.closeColorPopover();
+        return;
+      }
+      this._activeColorAnchor = anchorEl;
+
+      const swatches = CHART_PRESETS.quickColorSwatches || [
+        { hex: '#111827', name: '검정' },
+        { hex: '#DC2626', name: '빨강' },
+        { hex: '#2563EB', name: '파랑' },
+        { hex: '#16A34A', name: '초록' },
+        { hex: '#EA580C', name: '주황' },
+        { hex: '#7C3AED', name: '보라' },
+        { hex: '#0891B2', name: '청록' },
+        { hex: '#64748B', name: '회색' },
+        { hex: '#1E3A5F', name: '남색' },
+        { hex: '#BE123C', name: '자주' }
+      ];
+
+      const normCur = String(currentColor || '#111827').toUpperCase();
+      swatchBox.innerHTML = '';
+      for (const sw of swatches) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `color-swatch-btn${sw.hex.toUpperCase() === normCur ? ' active' : ''}`;
+        btn.style.background = sw.hex;
+        btn.title = `${sw.name} (${sw.hex})`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          onSelectColor(sw.hex);
+          this.closeColorPopover();
+        });
+        swatchBox.appendChild(btn);
+      }
+
+      rgbInput.value = /^#[0-9a-f]{6}$/i.test(normCur) ? normCur : '#111827';
+      if (hexLabel) hexLabel.textContent = rgbInput.value.toUpperCase();
+      rgbInput.oninput = () => {
+        const nextHex = rgbInput.value;
+        if (hexLabel) hexLabel.textContent = nextHex.toUpperCase();
+        swatchBox.querySelectorAll('.color-swatch-btn').forEach(b => b.classList.remove('active'));
+        onSelectColor(nextHex);
+      };
+
+      pop.classList.add('open');
+      const rect = anchorEl.getBoundingClientRect();
+      const popW = pop.offsetWidth || 196;
+      const popH = pop.offsetHeight || 136;
+      const left = Math.min(window.innerWidth - popW - 10, Math.max(8, rect.left));
+      const top = (rect.bottom + 6 + popH <= window.innerHeight - 8)
+        ? (rect.bottom + 6)
+        : Math.max(8, rect.top - popH - 6);
+      pop.style.left = `${left}px`;
+      pop.style.top = `${top}px`;
+    },
+
+    closeColorPopover() {
+      this._activeColorAnchor = null;
+      this.dom.colorPickerPopover?.classList.remove('open');
+    },
+
     renderCellList() {
       const d = this.dom;
       const activeChart = this.getActiveChart();
@@ -1086,7 +1857,7 @@
 
       if (!this.state.datasets.length) {
         this.state.selectedDatasetId = null;
-        d.cellList.innerHTML = '<div class="cell-empty-note">StepEnd.csv 파일을 추가하거나 중앙 그래프 상자에 드래그 앤 드롭하세요.</div>';
+        d.cellList.innerHTML = '<div class="cell-empty-note">StepEnd.csv 또는 .cyc 파일을 추가하거나 중앙 그래프 상자에 드래그 앤 드롭하세요.</div>';
         return;
       }
 
@@ -1125,17 +1896,22 @@
           this.renderAfterChartChange(chart.id);
         });
 
-        const colorInput = document.createElement('input');
-        colorInput.type = 'color';
-        colorInput.className = 'cell-color-picker';
-        colorInput.value = ds.color;
-        colorInput.title = '시리즈 대표 컬러 변경';
-        colorInput.addEventListener('input', () => {
-          ds.color = colorInput.value;
-          chk.style.accentColor = ds.color;
-          this.redrawAllCharts();
-          this.renderChartKpiViews();
-          this.syncRightPanelCellList();
+        const colorBtn = document.createElement('button');
+        colorBtn.type = 'button';
+        colorBtn.className = 'cell-color-btn';
+        colorBtn.style.background = ds.color;
+        colorBtn.title = '시리즈 대표 컬러 변경 (기본 색상 / RGB)';
+        colorBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openColorPopover(colorBtn, ds.color, (nextColor) => {
+            ds.color = nextColor;
+            colorBtn.style.background = ds.color;
+            chk.style.accentColor = ds.color;
+            this.redrawAllCharts();
+            this.renderChartKpiViews();
+            this.syncRightPanelCellList();
+            this.syncRightPanelLegendLabels();
+          });
         });
 
         const nameInput = document.createElement('input');
@@ -1143,15 +1919,16 @@
         nameInput.className = 'cell-name-input';
         nameInput.value = ds.displayName;
         nameInput.addEventListener('change', () => {
-          ds.displayName = nameInput.value.trim() || ds.parsed.fileName;
+          ds.displayName = nameInput.value.trim() || ds.linkedFiles?.stepEndFileName || ds.parsed?.fileName || ds.linkedFiles?.cycFileName || ds.displayName;
           this.redrawAllCharts();
           this.renderChartKpiViews();
           this.syncRightPanelCellList();
+          this.syncRightPanelLegendLabels();
           this.renderSelectedPatternCard();
         });
 
         top.appendChild(chk);
-        top.appendChild(colorInput);
+        top.appendChild(colorBtn);
         top.appendChild(nameInput);
 
         const meta = document.createElement('div');
@@ -1166,9 +1943,20 @@
 
         const btnEdit = document.createElement('button');
         btnEdit.className = 'btn-ghost btn-xs';
-        btnEdit.title = '패턴 재설정';
+        btnEdit.title = ds.cycles && ds.cycles.length
+          ? '패턴 재설정'
+          : (!ds.parsed && ds.cycState ? 'CSV 연결 후 패턴 설정 가능' : '프로젝트 복원 셀 (원본 CSV 없음)');
         btnEdit.textContent = '⚙';
         btnEdit.addEventListener('click', () => {
+          if (!ds.cycles || !ds.cycles.length) {
+            this.showToast(
+              !ds.parsed && ds.cycState
+                ? 'CSV 파일을 먼저 연결하면 스텝 패턴을 설정할 수 있습니다.'
+                : '프로젝트(.cdat)로 복원된 셀은 원본 CSV가 없어 스텝 패턴 재설정을 할 수 없습니다.',
+              'warn'
+            );
+            return;
+          }
           this.openHitlModal({
             existingDatasetId: ds.id,
             targetChartId: null,
@@ -1195,8 +1983,74 @@
         meta.appendChild(span);
         meta.appendChild(actions);
 
+        const linkRow = document.createElement('div');
+        linkRow.className = 'cell-link-row';
+
+        const hasCsv = Boolean((ds.records && ds.records.length) || ds.parsed?.fileName || ds.linkedFiles?.stepEndFileName);
+        if (hasCsv) {
+          const csvBadge = document.createElement('span');
+          csvBadge.className = 'cell-link-badge linked';
+          const csvLabel = ds.linkedFiles?.stepEndFileName || ds.parsed?.fileName || ds.displayName;
+          csvBadge.title = `StepEnd CSV 연결됨: ${csvLabel}`;
+          csvBadge.textContent = 'CSV ✓';
+          linkRow.appendChild(csvBadge);
+        } else {
+          const btnLinkCsv = document.createElement('button');
+          btnLinkCsv.type = 'button';
+          btnLinkCsv.className = 'cell-link-btn';
+          btnLinkCsv.textContent = '+ CSV 연결';
+          btnLinkCsv.title = '이 셀에 대응하는 StepEnd.csv 파일 연결';
+          btnLinkCsv.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this._linkingDatasetId = ds.id;
+            this.dom.linkCsvFileInput?.click();
+          });
+          linkRow.appendChild(btnLinkCsv);
+        }
+
+        const cycSt = ds.cycState;
+        if (cycSt?.status === 'indexing') {
+          const idxBadge = document.createElement('span');
+          idxBadge.className = 'cell-link-badge indexing';
+          idxBadge.dataset.cycProgressId = ds.id;
+          idxBadge.textContent = `CYC 인덱싱 ${cycSt.progress || 0}%...`;
+          linkRow.appendChild(idxBadge);
+        } else if (cycSt?.status === 'ready') {
+          const val = cycSt.validation;
+          const cls = val?.status === 'mismatch' ? 'danger' : (val?.status === 'partial' ? 'warn' : 'linked');
+          const stepCnt = cycSt.index?.stepRanges?.length || 0;
+          const cycName = cycSt.file?.name || ds.linkedFiles?.cycFileName || '.cyc';
+          const cycBadge = document.createElement('span');
+          cycBadge.className = `cell-link-badge ${cls}`;
+          cycBadge.textContent = 'CYC ✓';
+          cycBadge.title = val
+            ? `${cycName} (${stepCnt} 스텝)\n교차 검증 [${val.status}]: ${val.message}`
+            : `${cycName} (${stepCnt} 스텝 인덱싱 완료)`;
+          linkRow.appendChild(cycBadge);
+        } else {
+          const btnLinkCyc = document.createElement('button');
+          btnLinkCyc.type = 'button';
+          btnLinkCyc.className = 'cell-link-btn';
+          btnLinkCyc.textContent = '+ .cyc 연결';
+          const knownCycName = ds.linkedFiles?.cycFileName;
+          if (cycSt?.status === 'error') {
+            btnLinkCyc.title = `.cyc 오류 (${cycSt.error}) — 클릭하여 다시 연결`;
+          } else if (knownCycName) {
+            btnLinkCyc.title = `원본 파일명: ${knownCycName} (클릭하여 .cyc 재연결)`;
+          } else {
+            btnLinkCyc.title = '이 셀에 대응하는 .cyc 파일 연결';
+          }
+          btnLinkCyc.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this._linkingDatasetId = ds.id;
+            this.dom.linkCycFileInput?.click();
+          });
+          linkRow.appendChild(btnLinkCyc);
+        }
+
         item.appendChild(top);
         item.appendChild(meta);
+        item.appendChild(linkRow);
         d.cellList.appendChild(item);
       }
     },
@@ -1226,6 +2080,16 @@
         ? `${cfg.rptPeriodText || '주기'} (${fmtSteps(rptRef)})`
         : (cfg.rptCycleCount ? `${cfg.rptPeriodText}` : '없음');
 
+      const srcName = ds.linkedFiles?.stepEndFileName || ds.parsed?.fileName || '-';
+      const srcSize = Number.isFinite(ds.linkedFiles?.stepEndFileSize)
+        ? ` (${(ds.linkedFiles.stepEndFileSize / 1024).toFixed(1)} KB)`
+        : '';
+      const modeNote = ds.parsed?.fromProject ? ' · .cdat 복원' : '';
+      const cycName = ds.cycState?.file?.name || ds.linkedFiles?.cycFileName || '';
+      const cycNote = ds.cycState?.status === 'ready'
+        ? ` | .cyc: ${cycName} (${ds.cycState.validation?.status || '인덱싱됨'})`
+        : (cycName ? ` | .cyc: ${cycName} (미연결)` : '');
+
       d.selectedPatternBody.innerHTML = `
         <div class="pat-head-row">
           <span class="pat-cell-name" title="${ds.displayName}">${ds.displayName}</span>
@@ -1247,6 +2111,7 @@
           <span class="pat-key">DCIR 쌍</span>
           <span class="pat-val">${dcirSummary}</span>
         </div>
+        <div class="pat-linked-note" title="${srcName}${srcSize}${modeNote}${cycNote}">원본: ${srcName}${srcSize}${modeNote}${cycNote}</div>
       `;
     },
 
@@ -1367,7 +2232,8 @@
       const btnReset = document.createElement('button');
       btnReset.type = 'button';
       btnReset.className = 'btn-xs';
-      btnReset.textContent = '기본값 초기화';
+      btnReset.textContent = '초기화';
+      btnReset.title = '이 차트의 글씨 크기를 초기 권장값으로 되돌립니다';
       btnReset.addEventListener('click', () => {
         chart.typography = { ...DEFAULT_TYPOGRAPHY };
         chart.legend.fontSize = DEFAULT_LEGEND.fontSize ?? 11.5;
@@ -1377,7 +2243,21 @@
         }
         this.redrawSingleChart(chart.id);
       });
+
+      const btnSaveDefault = document.createElement('button');
+      btnSaveDefault.type = 'button';
+      btnSaveDefault.className = 'btn-primary btn-xs';
+      btnSaveDefault.textContent = '기본값 저장';
+      btnSaveDefault.title = '현재 글씨 크기를 이후 새로 추가하는 그래프의 기본값으로 저장합니다';
+      btnSaveDefault.addEventListener('click', () => {
+        this.state.defaultTypography = { ...chart.typography };
+        this.state.defaultLegendFontSize = chart.legend.fontSize;
+        this.savePreferences();
+        this.showToast('현재 글씨 크기가 신규 그래프 기본값으로 저장되었습니다.', 'success');
+      });
+
       foot.appendChild(btnReset);
+      foot.appendChild(btnSaveDefault);
       pop.appendChild(foot);
 
       btnToggle.addEventListener('click', (e) => {
@@ -1631,8 +2511,8 @@
                 <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round"/>
               </svg>
             </div>
-            <h4>StepEnd.csv 파일을 여기에 드롭하세요</h4>
-            <p>좌측 [셀 &amp; 패턴 관리 → + StepEnd.csv 추가] 또는 이 상자에 CSV 파일을 드롭해 데이터를 불러오세요.</p>
+            <h4>StepEnd.csv 또는 .cyc 파일을 여기에 드롭하세요</h4>
+            <p>StepEnd.csv와 .cyc를 함께 드롭하면 자동 페어링되며, 단독 투입 후 나중에 추가 연결할 수 있습니다.</p>
           `;
         } else {
           emptyOverlay.innerHTML = `
@@ -1874,7 +2754,7 @@
 
       const leg = chart.legend;
       d.legendVisibleCheck.checked = leg.visible !== false;
-      d.legendPositionSelect.value = leg.position || 'top';
+      d.legendPositionSelect.value = leg.position || 'inside-tr';
       d.legendFontSizeInput.value = leg.fontSize ?? 11.5;
       d.legendShowY2PrefixCheck.checked = leg.showY2Prefix !== false;
       const legendDisabled = leg.visible === false;

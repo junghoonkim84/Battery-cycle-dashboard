@@ -70,10 +70,63 @@
     binaryFormats: {
       cyc120B: {
         id: 'pne_cyc_120b',
+        headerBytes: 480,
         recordBytes: 120,
-        enabled: false,
+        tailBytes: 44,
+        enabled: true,
         endianness: 'little',
-        notes: 'Level 2 time-series .cyc binary record schema slot'
+        excludedOffsets: [112],
+        cycProfiles: [
+          {
+            id: 'pne_cyc_120b_h480',
+            label: 'PNE .cyc 120B Float32 (Header 480B / Tail 44B)',
+            headerBytes: 480,
+            recordBytes: 120,
+            tailBytes: 44,
+            endianness: 'little',
+            excludedOffsets: [112],
+            fields: {
+              stepTime: { offset: 48, type: 'float32', scale: 1 },
+              voltage: { offset: 60, type: 'float32', scale: 1 },
+              current: { offset: 64, type: 'float32', scale: 1 },
+              capacity: { offset: 68, type: 'float32', scale: 1 },
+              wattHour: { offset: 84, type: 'float32', scale: 1, fallbackOffsets: [92, 96] },
+              temp: { offset: 108, type: 'float32', scale: 1 }
+            },
+            validation: {
+              sampleRecords: 10,
+              voltageRange: [0, 6],
+              minActiveVoltage: 0.01,
+              tempRange: [-40, 120],
+              minStepTime: 0
+            }
+          },
+          {
+            id: 'pne_cyc_120b_h480_i32',
+            label: 'PNE .cyc 120B Int32 Micro-Unit (Header 480B / Tail 44B)',
+            headerBytes: 480,
+            recordBytes: 120,
+            tailBytes: 44,
+            endianness: 'little',
+            excludedOffsets: [112],
+            fields: {
+              stepTime: { offset: 48, type: 'uint32', scale: 0.01 },
+              voltage: { offset: 60, type: 'int32', scale: 1e-6 },
+              current: { offset: 64, type: 'int32', scale: 1e-6 },
+              capacity: { offset: 68, type: 'int32', scale: 1e-6 },
+              wattHour: { offset: 84, type: 'int32', scale: 1e-6, fallbackOffsets: [92, 96] },
+              temp: { offset: 108, type: 'int32', scale: 1e-3 }
+            },
+            validation: {
+              sampleRecords: 10,
+              voltageRange: [0, 6],
+              minActiveVoltage: 0.01,
+              tempRange: [-40, 120],
+              minStepTime: 0
+            }
+          }
+        ],
+        notes: 'Level 2 time-series .cyc binary record schema (offset 112 Impedance excluded)'
       },
       cts172B: {
         id: 'pne_cts_172b',

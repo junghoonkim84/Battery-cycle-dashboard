@@ -23,7 +23,10 @@ const MANIFEST = {
   core: [
     'src/core/data-utils.js',
     'src/core/engine-pipeline.js',
+    'src/core/cyc-parser.js',
+    'src/core/file-pairer.js',
     'src/core/chart-renderer.js',
+    'src/core/project-manager.js',
     'src/core/ui-controller.js'
   ]
 };
@@ -139,7 +142,7 @@ function validateBundleInSandbox(mergedJs) {
   if (!cd) fail('window.CycleDashboard was not initialized.');
   const requiredCoreClasses = [
     'DataUtils', 'CsvParser', 'PatternAnalyzer', 'TemplateMatcher',
-    'CycleAggregator', 'ChartRenderer', 'UiController'
+    'CycleAggregator', 'CycParser', 'FilePairer', 'ChartRenderer', 'ProjectManager', 'UiController'
   ];
   for (const cls of requiredCoreClasses) {
     if (!cd[cls]) fail(`CycleDashboard.${cls} is missing.`);

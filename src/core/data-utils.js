@@ -7,7 +7,7 @@
 
   const DataUtils = {
     get ENGINEERING_PALETTE() {
-      return CHART_PRESETS.palette || ['#1E3A5F', '#0D9488', '#D97706', '#BE123C', '#475569', '#4338CA'];
+      return CHART_PRESETS.palette || ['#111827', '#DC2626', '#2563EB', '#16A34A', '#EA580C', '#7C3AED', '#0891B2', '#64748B'];
     },
 
     get SENTINEL_ABS_LIMIT() {

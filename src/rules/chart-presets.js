@@ -5,7 +5,19 @@
 
   global.CYCLE_RULES.chartPresets = {
     schemaVersion: '2.0',
-    palette: ['#1E3A5F', '#0D9488', '#D97706', '#BE123C', '#475569', '#4338CA'],
+    palette: ['#111827', '#DC2626', '#2563EB', '#16A34A', '#EA580C', '#7C3AED', '#0891B2', '#64748B'],
+    quickColorSwatches: [
+      { hex: '#111827', name: '검정' },
+      { hex: '#DC2626', name: '빨강' },
+      { hex: '#2563EB', name: '파랑' },
+      { hex: '#16A34A', name: '초록' },
+      { hex: '#EA580C', name: '주황' },
+      { hex: '#7C3AED', name: '보라' },
+      { hex: '#0891B2', name: '청록' },
+      { hex: '#64748B', name: '회색' },
+      { hex: '#1E3A5F', name: '남색' },
+      { hex: '#BE123C', name: '자주' }
+    ],
     defaultAspectRatio: '4:3',
     defaultAxisTitlePreset: 'en_short',
 
@@ -103,7 +115,7 @@
 
     DEFAULT_LEGEND_CONFIG: {
       visible: true,
-      position: 'top',
+      position: 'inside-tr',
       fontSize: 11.5,
       showY2Prefix: true,
       customLabels: {}
@@ -118,6 +130,13 @@
       '1:1': 1,
       '4:3': 4 / 3,
       '16:9': 16 / 9
+    },
+
+    EXPORT_PLOT_SIZES: {
+      '4:3': { w: 520, h: 390 },
+      '1:1': { w: 440, h: 440 },
+      '16:9': { w: 576, h: 324 },
+      free: { w: 520, h: 390 }
     },
 
     aspectRatioOptions: [
