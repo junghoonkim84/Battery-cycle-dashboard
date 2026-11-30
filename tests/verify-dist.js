@@ -567,11 +567,50 @@ console.log('[PASS] ProjectManager (.cdat) round-trip serialization, restore ren
   assert.strictEqual(exactCheck[100].wattHour, null, 'Sentinel >1e10 wattHour must become null');
   assert(Math.abs(exactCheck[101].wattHour - 4.25) < 1e-4, 'Fallback offset 92 wattHour must decode when 84 is NaN');
 
-  // Invalid / mismatched binary must reject cleanly
-  const badBlob = new Blob([new ArrayBuffer(512)]);
-  await assert.rejects(() => CP.detectProfile(badBlob), /불일치/);
+  // Tail=0 .cyc file + mixed initialization rows (first 2 rows invalid, >= 70% valid)
+  const zeroTailRecs = 60;
+  const zeroTailBuf = new ArrayBuffer(480 + zeroTailRecs * 120);
+  const zeroTailView = new DataView(zeroTailBuf);
+  for (let i = 0; i < zeroTailRecs; i++) {
+    const base = 480 + i * 120;
+    if (i === 0) {
+      // Init row 0: negative stepTime & NaN voltage/temp
+      zeroTailView.setFloat32(base + 48, -1.0, true);
+      zeroTailView.setFloat32(base + 60, NaN, true);
+      zeroTailView.setFloat32(base + 108, NaN, true);
+    } else if (i === 1) {
+      // Init row 1: invalid out-of-range temp & zero voltage
+      zeroTailView.setFloat32(base + 48, 0.0, true);
+      zeroTailView.setFloat32(base + 60, 0.0, true);
+      zeroTailView.setFloat32(base + 108, -99.0, true);
+    } else {
+      zeroTailView.setFloat32(base + 48, (i - 2) * 1.0, true);
+      zeroTailView.setFloat32(base + 60, 3.65 + i * 0.005, true);
+      zeroTailView.setFloat32(base + 64, 2.0, true);
+      zeroTailView.setFloat32(base + 68, i * 0.01, true);
+      zeroTailView.setFloat32(base + 84, i * 0.036, true);
+      zeroTailView.setFloat32(base + 108, 25.0, true);
+    }
+  }
+  const zeroTailBlob = new Blob([zeroTailBuf]);
+  zeroTailBlob.name = 'ZeroTail_InitRows.cyc';
+  const zeroTailDetected = await CP.detectProfile(zeroTailBlob);
+  assert.strictEqual(zeroTailDetected.totalRecords, zeroTailRecs);
+  assert.strictEqual(zeroTailDetected.effectiveTailBytes, 0);
+  const zeroTailIdx = await CP.indexFile(zeroTailBlob);
+  assert.strictEqual(zeroTailIdx.totalRecords, zeroTailRecs);
+  assert(zeroTailIdx.stepRanges.length >= 1);
+  const zeroTailPts = await CP.readRange(zeroTailBlob, 0, zeroTailRecs - 1, { profile: zeroTailDetected.profile });
+  assert.strictEqual(zeroTailPts.length, zeroTailRecs);
 
-  console.log('[PASS] CycParser (.cyc 120B) profile detection, chunk indexing, Min-Max decimation, and Sentinel/112 exclusion verified');
+  // Invalid / mismatched binary must reject cleanly with detailed diagnostic metrics
+  const badBlob = new Blob([new ArrayBuffer(512)]);
+  await assert.rejects(() => CP.detectProfile(badBlob), /불일치.*fileSize=512B.*rem=32B.*sampleV=\[.*\].*sampleTemp=\[.*\].*sampleTime=\[.*\]/);
+
+  const zeroPayloadBlob = new Blob([new ArrayBuffer(480 + 30 * 120 + 44)]);
+  await assert.rejects(() => CP.detectProfile(zeroPayloadBlob), /불일치.*fileSize=4124B.*rem=44B.*sampleV=\[.*\].*sampleTemp=\[.*\].*sampleTime=\[.*\]/);
+
+  console.log('[PASS] CycParser (.cyc 120B) profile detection, flexible tail=0, init-row tolerance, chunk indexing, Min-Max decimation, and Sentinel/112 exclusion verified');
 
   // 11. FilePairer: filename auto-pairing, step boundary mapping, and physical cross-validation
   const FP = CD.FilePairer;

@@ -94,7 +94,8 @@
               temp: { offset: 108, type: 'float32', scale: 1 }
             },
             validation: {
-              sampleRecords: 10,
+              sampleRecords: 30,
+              minValidRatio: 0.7,
               voltageRange: [0, 6],
               minActiveVoltage: 0.01,
               tempRange: [-40, 120],
@@ -118,7 +119,33 @@
               temp: { offset: 108, type: 'int32', scale: 1e-3 }
             },
             validation: {
-              sampleRecords: 10,
+              sampleRecords: 30,
+              minValidRatio: 0.7,
+              voltageRange: [0, 6],
+              minActiveVoltage: 0.01,
+              tempRange: [-40, 120],
+              minStepTime: 0
+            }
+          },
+          {
+            id: 'pne_cyc_120b_h480_i32_mv',
+            label: 'PNE .cyc 120B Int32 Milli-Unit (Header 480B)',
+            headerBytes: 480,
+            recordBytes: 120,
+            tailBytes: 44,
+            endianness: 'little',
+            excludedOffsets: [112],
+            fields: {
+              stepTime: { offset: 48, type: 'uint32', scale: 0.01 },
+              voltage: { offset: 60, type: 'int32', scale: 1e-3 },
+              current: { offset: 64, type: 'int32', scale: 1e-3 },
+              capacity: { offset: 68, type: 'int32', scale: 1e-3 },
+              wattHour: { offset: 84, type: 'int32', scale: 1e-3, fallbackOffsets: [92, 96] },
+              temp: { offset: 108, type: 'int32', scale: 1e-3 }
+            },
+            validation: {
+              sampleRecords: 30,
+              minValidRatio: 0.7,
               voltageRange: [0, 6],
               minActiveVoltage: 0.01,
               tempRange: [-40, 120],

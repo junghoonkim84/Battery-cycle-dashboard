@@ -28,13 +28,44 @@
           temp: { offset: 108, type: 'float32', scale: 1 }
         },
         validation: {
-          sampleRecords: 10,
+          sampleRecords: 30,
+          minValidRatio: 0.7,
           voltageRange: [0, 6],
           minActiveVoltage: 0.01,
           tempRange: [-40, 120],
           minStepTime: 0
         }
       }];
+    },
+
+    _computeRecordLayout(fileSize, profile) {
+      const headerBytes = profile?.headerBytes ?? 480;
+      const recordBytes = profile?.recordBytes ?? 120;
+      const declaredTail = profile?.tailBytes ?? 44;
+      if (!Number.isFinite(fileSize) || fileSize < headerBytes + recordBytes) {
+        return {
+          valid: false,
+          headerBytes,
+          recordBytes,
+          remAfterHeader: Number.isFinite(fileSize) ? Math.max(0, fileSize - headerBytes) : 0,
+          effectiveTailBytes: 0,
+          totalRecords: 0
+        };
+      }
+      const afterHeader = fileSize - headerBytes;
+      const remAfterHeader = afterHeader % recordBytes;
+      const effectiveTailBytes = (declaredTail > 0 && remAfterHeader === declaredTail)
+        ? declaredTail
+        : remAfterHeader;
+      const totalRecords = Math.floor((fileSize - headerBytes - effectiveTailBytes) / recordBytes);
+      return {
+        valid: totalRecords > 0,
+        headerBytes,
+        recordBytes,
+        remAfterHeader,
+        effectiveTailBytes,
+        totalRecords
+      };
     },
 
     _getSentinelLimit() {
@@ -85,6 +116,11 @@
       };
     },
 
+    _fmtDiagList(arr, digits) {
+      if (!arr || !arr.length) return '-';
+      return arr.map(v => (v === null || v === undefined || !Number.isFinite(v) ? 'null' : v.toFixed(digits))).join(',');
+    },
+
     async detectProfile(file) {
       if (!file || typeof file.slice !== 'function' || !Number.isFinite(file.size)) {
         throw new Error('유효한 바이너리 File/Blob 객체가 아닙니다.');
@@ -92,16 +128,28 @@
 
       const profiles = this._getCycProfiles();
       const sentinelLimit = this._getSentinelLimit();
+      let diag = {
+        rem: Math.max(0, file.size - (profiles[0]?.headerBytes ?? 480)),
+        validCount: 0,
+        sampleCount: 0,
+        sampleV: '-',
+        sampleTemp: '-',
+        sampleTime: '-'
+      };
+      let bestValidScore = -1;
 
       for (const profile of profiles) {
-        const { headerBytes, recordBytes, tailBytes, validation } = profile;
-        const payloadBytes = file.size - headerBytes - tailBytes;
-        if (payloadBytes < recordBytes || (payloadBytes % recordBytes) !== 0) {
+        const layout = this._computeRecordLayout(file.size, profile);
+        if (!layout.valid) {
+          if (bestValidScore < 0) {
+            diag.rem = layout.remAfterHeader;
+          }
           continue;
         }
 
-        const totalRecords = payloadBytes / recordBytes;
-        const sampleCount = Math.min(validation?.sampleRecords || 10, totalRecords);
+        const { validation } = profile;
+        const { headerBytes, recordBytes, totalRecords } = layout;
+        const sampleCount = Math.min(validation?.sampleRecords || 30, totalRecords);
         const sliceEnd = headerBytes + sampleCount * recordBytes;
         const buf = await file.slice(headerBytes, sliceEnd).arrayBuffer();
         const view = new DataView(buf);
@@ -110,35 +158,62 @@
         const [tMin, tMax] = validation?.tempRange || [-40, 120];
         const minStepTime = validation?.minStepTime ?? 0;
         const minActiveVoltage = validation?.minActiveVoltage ?? 0.01;
+        const minValidRatio = validation?.minValidRatio ?? 0.7;
 
-        let validAll = true;
+        let validCount = 0;
         let hasActiveVoltage = false;
+        const sampleVs = [];
+        const sampleTemps = [];
+        const sampleTimes = [];
 
         for (let i = 0; i < sampleCount; i++) {
           const rec = this._decodeRecord(view, i * recordBytes, profile, sentinelLimit);
-          if (rec.timeSec === null || rec.voltage === null || rec.temp === null) {
-            validAll = false;
-            break;
+          if (i < 3) {
+            sampleVs.push(rec.voltage);
+            sampleTemps.push(rec.temp);
+            sampleTimes.push(rec.timeSec);
           }
-          if (rec.timeSec < minStepTime || rec.voltage < vMin || rec.voltage > vMax || rec.temp < tMin || rec.temp > tMax) {
-            validAll = false;
-            break;
-          }
-          if (rec.voltage > minActiveVoltage) {
-            hasActiveVoltage = true;
+
+          const timeOk = rec.timeSec !== null && rec.timeSec >= minStepTime;
+          const voltOk = rec.voltage !== null && rec.voltage >= vMin && rec.voltage <= vMax;
+          const tempOk = rec.temp === null || (rec.temp >= tMin && rec.temp <= tMax);
+
+          if (timeOk && voltOk && tempOk) {
+            validCount++;
+            if (rec.voltage > minActiveVoltage) {
+              hasActiveVoltage = true;
+            }
           }
         }
 
-        if (validAll && hasActiveVoltage) {
+        const validRatio = sampleCount > 0 ? (validCount / sampleCount) : 0;
+        if (validRatio >= minValidRatio && hasActiveVoltage) {
           return {
             profile,
             totalRecords,
+            effectiveTailBytes: layout.effectiveTailBytes,
+            remAfterHeader: layout.remAfterHeader,
+            validRatio,
             fileSize: file.size
+          };
+        }
+
+        if (validCount > bestValidScore) {
+          bestValidScore = validCount;
+          diag = {
+            rem: layout.remAfterHeader,
+            validCount,
+            sampleCount,
+            sampleV: this._fmtDiagList(sampleVs, 3),
+            sampleTemp: this._fmtDiagList(sampleTemps, 1),
+            sampleTime: this._fmtDiagList(sampleTimes, 2)
           };
         }
       }
 
-      throw new Error('.cyc 바이너리 포맷 불일치: 헤더/테일 크기(480B/44B), 120B 레코드 정렬 또는 초기 물리량(전압 0~6V, 온도 -40~120℃, 스텝시간 ≥ 0) 조건을 만족하는 프로파일을 찾지 못했습니다.');
+      throw new Error(
+        `.cyc 바이너리 포맷 불일치 (fileSize=${file.size}B, rem=${diag.rem}B, valid=${diag.validCount}/${diag.sampleCount}, sampleV=[${diag.sampleV}], sampleTemp=[${diag.sampleTemp}], sampleTime=[${diag.sampleTime}])`
+      );
     },
 
     _classifyStepKind(peakAbsCurrent, lastNonZeroCurrent, endCurrent) {
@@ -306,7 +381,7 @@
       const detected = options.profile
         ? {
             profile: options.profile,
-            totalRecords: Math.floor((file.size - options.profile.headerBytes - options.profile.tailBytes) / options.profile.recordBytes)
+            totalRecords: this._computeRecordLayout(file.size, options.profile).totalRecords
           }
         : await this.detectProfile(file);
 

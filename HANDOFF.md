@@ -10,12 +10,12 @@
 ## 현재 상태 요약 (Current Baseline)
 
 - **버전**: `v2.0.0` (`package.json`)
-- **최종 빌드 산출물**: `dist/cycle-dashboard-v2.html` (`376.5 KB`, `rulesHash=db7e24d77d37`)
+- **최종 빌드 산출물**: `dist/cycle-dashboard-v2.html` (`380.3 KB`, `rulesHash=d6c8481787ce`)
 - **검증 상태**:
   - `node build.js`: 통과 (4개 게이트 정상, `4 rules + 7 core + 1 css`)
   - `node tests/verify-dist.js`: 12/12 스위트 통과
 - **Git / 동기화 상태**:
-  - `origin/main` 동기화 완료 (`[2026-11-29 #6]` ~ `#13` 커밋·푸시 반영)
+  - `origin/main` 동기화 완료 (`[2026-11-29 #6]` ~ `#14` 커밋·푸시 반영)
 
 ---
 
@@ -27,6 +27,16 @@
 ---
 
 ## 세션 작업 일지 (최신순)
+
+### [2026-11-29 #14] `.cyc` "바이너리 포맷 불일치" 진단·수정 (테일 유연화 · 초기화 레코드 허용 · 상세 진단 메시지) (`Antigravity`)
+- **수정 파일**: `src/rules/parser-schemas.js`, `src/core/cyc-parser.js`, `tests/verify-dist.js`, `dist/cycle-dashboard-v2.html`
+- **주요 변경**:
+  - `parser-schemas.js`: `cycProfiles` 초기 검증 샘플 수를 `10` → `30` (`minValidRatio: 0.7`) 로 완화하고 `pne_cyc_120b_h480_i32_mv` (Int32 밀리단위 `1e-3`) 프로파일 후보 추가
+  - `cyc-parser.js`:
+    - `_computeRecordLayout(fileSize, profile)` 도입: `(fileSize - 480 - 44) % 120 === 0` 고정 검사를 제거하고 `tailBytes = 0` 또는 `120B` 미만의 가변 테일(`remAfterHeader`)에서도 `totalRecords = Math.floor((fileSize - headerBytes - effectiveTailBytes) / recordBytes)` 로 안전 계산 (`readRange` 동일 적용)
+    - `detectProfile()`: 앞부분 최대 30개 레코드를 샘플링해 유효 비율 `>= 70%` (`stepTime >= 0`, `V 0~6V`, 온도 미연결 `null` 또는 `-40~120℃`) 및 활성 전압(`> 0.01V`) 충족 시 통과하도록 개선
+    - 프로파일 매칭 실패 시 `fileSize`, `rem`, `valid`, `sampleV`, `sampleTemp`, `sampleTime` 실측 값을 포함한 상세 진단 에러 메시지 출력
+- **검증**: `node build.js` 및 `node tests/verify-dist.js` (12/12 PASS — `tailBytes = 0` + 초반 2행 초기화/무효 레코드 혼합 케이스, 불일치 시 상세 진단 필드 출력 검증 포함)
 
 ### [2026-11-29 #13] Step 2-1B-3: `.cyc` / `StepEnd.csv` 통합 입력 UI · 셀 카드 페어링 상태 · `.cdat` 자동 재연결 (`Antigravity`)
 - **수정 파일**: `src/template.html`, `src/styles/dashboard.css`, `src/core/ui-controller.js`, `tests/verify-dist.js`, `dist/cycle-dashboard-v2.html`
